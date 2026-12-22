@@ -1,15 +1,122 @@
-import { Outlet } from 'react-router'
+import { useRef } from 'react'
+import { Link, Outlet } from 'react-router'
+import {
+  homeFor,
+  useReset,
+  useSession,
+  useTakeRole,
+} from '../hooks/useSession.ts'
+import { Problem } from './ui.tsx'
 
 export default function Layout() {
+  const { data: session, error } = useSession()
+  const takeRole = useTakeRole()
+  const reset = useReset()
+  const dialog = useRef<HTMLDialogElement>(null)
+
+  const persona = session?.persona
+  const other = persona && session.personas.find((p) => p.role !== persona.role)
+  const band =
+    persona?.environment === 'development'
+      ? 'bg-development'
+      : persona?.environment === 'production'
+        ? 'bg-production'
+        : 'bg-ink'
+  const problem = error ?? takeRole.error ?? reset.error
+
   return (
     <>
-      <header>
-        <h1>App</h1>
+      <header className={`${band} text-white`}>
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+          <Link to="/" className="font-semibold focus-visible:outline-white">
+            Clearance Music Services
+          </Link>
+          {persona && (
+            <>
+              <p className="text-sm">
+                <span className="font-semibold capitalize">
+                  {persona.environment}
+                </span>{' '}
+                environment, as {persona.name}, {persona.title.toLowerCase()}
+              </p>
+              <nav className="flex flex-wrap gap-4 text-sm sm:ml-auto">
+                <Link
+                  className="underline focus-visible:outline-white"
+                  to={homeFor[persona.role]}
+                >
+                  {persona.role === 'developer' ? 'Workbench' : 'Cases'}
+                </Link>
+                {other && (
+                  <button
+                    type="button"
+                    className="underline focus-visible:outline-white"
+                    disabled={takeRole.isPending}
+                    onClick={() => takeRole.mutate(other.id)}
+                  >
+                    Switch to {other.name}, {other.title.toLowerCase()}
+                  </button>
+                )}
+              </nav>
+            </>
+          )}
+        </div>
       </header>
-      <main>
+
+      <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
+        {problem && (
+          <Problem title="That did not work" detail={problem.message} />
+        )}
         <Outlet />
       </main>
-      <footer></footer>
+
+      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-5 text-sm text-muted">
+        <p className="max-w-prose">
+          A local demonstration. The company, its records and its “Production”
+          environment are fictional. AI responses, the rights-holder directory
+          and sign-in are simulated.
+        </p>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => dialog.current?.showModal()}
+        >
+          Reset demonstration
+        </button>
+      </footer>
+
+      <dialog
+        ref={dialog}
+        aria-labelledby="reset-title"
+        className="max-w-md rounded-md p-6 backdrop:bg-ink/60"
+      >
+        <h2 id="reset-title">Reset the demonstration?</h2>
+        <p className="mt-2">
+          This permanently removes your agent, its evaluations and releases, and
+          all saved case work. The company’s starting records and its default
+          agent are restored.
+        </p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => dialog.current?.close()}
+          >
+            Keep my work
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={reset.isPending}
+            onClick={() =>
+              reset.mutate(undefined, {
+                onSettled: () => dialog.current?.close(),
+              })
+            }
+          >
+            Reset everything
+          </button>
+        </div>
+      </dialog>
     </>
   )
 }

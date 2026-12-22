@@ -1,3 +1,76 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-page text-ink antialiased;
+  }
+
+  h1 {
+    @apply text-2xl font-semibold leading-tight;
+    text-wrap: balance;
+  }
+
+  h2 {
+    @apply text-lg font-semibold;
+  }
+
+  h3 {
+    @apply font-semibold;
+  }
+
+  summary {
+    @apply cursor-pointer;
+  }
+
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-ink;
+  }
+
+  [id] {
+    scroll-margin-top: 1rem;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-md border border-line bg-white p-4 sm:p-5;
+  }
+
+  .btn {
+    @apply inline-flex min-h-10 items-center justify-center rounded border border-ink bg-white px-4 py-2 text-sm font-medium text-ink;
+  }
+
+  .btn:hover:not(:disabled) {
+    @apply bg-page;
+  }
+
+  .btn:disabled {
+    @apply cursor-not-allowed border-line text-muted;
+  }
+
+  .btn-primary {
+    @apply bg-ink text-white;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    @apply bg-black;
+  }
+
+  .btn-primary:disabled {
+    @apply bg-page;
+  }
+
+  .field {
+    @apply block w-full rounded border border-muted bg-white px-3 py-2;
+  }
+
+  .tag {
+    @apply inline-block whitespace-nowrap rounded border border-current px-1.5 py-0.5 text-xs font-medium;
+  }
+
+  .code {
+    @apply overflow-x-auto whitespace-pre-wrap break-words rounded bg-page p-3 font-mono text-xs;
+  }
+}

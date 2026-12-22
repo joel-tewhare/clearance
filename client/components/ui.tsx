@@ -1,0 +1,222 @@
+import { ReactNode, useEffect, useRef } from 'react'
+import type {
+  CheckResult,
+  EvidenceItem,
+  FindingStatus,
+  Handoff,
+  HandoffContent,
+  SupplementarySource,
+} from '../../models/clearance.ts'
+
+export const handoffLabel: Record<Handoff, string> = {
+  'research-task': 'Research task',
+  'specialist-brief': 'Specialist brief',
+}
+
+export const sourceLabel: Record<SupplementarySource, string> = {
+  'previous-cases': 'Previous cases',
+  'customer-notes': 'Customer notes',
+}
+
+const statusStyle: Record<FindingStatus, string> = {
+  confirmed: 'text-confirmed',
+  unresolved: 'text-unresolved',
+  conflicting: 'text-conflict',
+}
+
+const statusLabel: Record<FindingStatus, string> = {
+  confirmed: 'Confirmed',
+  unresolved: 'Unresolved',
+  conflicting: 'Conflicting records',
+}
+
+export function formatTime(iso: string) {
+  return new Date(iso).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  })
+}
+
+export function StatusTag({ status }: { status: FindingStatus }) {
+  return (
+    <span className={`tag ${statusStyle[status]}`}>{statusLabel[status]}</span>
+  )
+}
+
+export function Simulated({ children }: { children: ReactNode }) {
+  return (
+    <span className="tag border-dashed text-muted">Simulated {children}</span>
+  )
+}
+
+/** Moves focus to a problem so keyboard and screen reader users meet it first. */
+export function Problem({ title, detail }: { title: string; detail: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    ref.current?.focus()
+  }, [title, detail])
+
+  return (
+    <div
+      ref={ref}
+      tabIndex={-1}
+      role="alert"
+      className="rounded-md border-2 border-conflict bg-white p-4"
+    >
+      <p className="font-semibold text-conflict">{title}</p>
+      <p className="mt-1">{detail}</p>
+    </div>
+  )
+}
+
+export function Checks({ checks }: { checks: CheckResult[] }) {
+  return (
+    <ul className="space-y-2 text-sm">
+      {checks.map((check) => (
+        <li key={check.stage + check.label}>
+          <span
+            className={`font-semibold ${check.passed ? 'text-confirmed' : 'text-conflict'}`}
+          >
+            {check.passed ? 'Passed' : 'Failed'}
+          </span>{' '}
+          <span className="font-medium">{check.label}.</span> {check.detail}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Links each reference to its evidence entry when that entry is on the page. */
+export function Sources({
+  refs,
+  scope,
+}: {
+  refs: string[]
+  scope?: string | null
+}) {
+  if (refs.length === 0)
+    return <span className="text-sm text-muted">No supporting record</span>
+  return (
+    <span className="text-sm">
+      {refs.length === 1 ? 'Source: ' : 'Sources: '}
+      {refs.map((ref, index) => (
+        <span key={ref}>
+          {index > 0 && ', '}
+          {scope ? (
+            <a className="underline" href={`#${scope}-${ref}`}>
+              {ref}
+            </a>
+          ) : (
+            ref
+          )}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+const evidenceKind: Record<EvidenceItem['kind'], string> = {
+  'rights-record': 'Rights register',
+  guidance: 'Company procedure',
+  'previous-case': 'Previous case, lead only',
+  'customer-note': 'Customer note',
+  directory: 'Directory result, lead only',
+}
+
+export function Evidence({
+  items,
+  scope,
+}: {
+  items: EvidenceItem[]
+  scope: string
+}) {
+  if (items.length === 0)
+    return <p className="text-sm text-muted">No evidence was retrieved.</p>
+  return (
+    <ul className="divide-y divide-line">
+      {items.map((item) => (
+        <li
+          key={item.ref}
+          id={`${scope}-${item.ref}`}
+          className="py-3 target:bg-page"
+        >
+          <p className="text-xs text-muted">
+            {evidenceKind[item.kind]} · {item.ref}
+          </p>
+          <p className="font-medium">{item.title}</p>
+          <p className="text-sm">{item.detail}</p>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function HandoffPreview({
+  content,
+  kind,
+  scope,
+}: {
+  content: HandoffContent
+  kind: Handoff
+  scope?: string | null
+}) {
+  return (
+    <dl className="space-y-3">
+      {kind === 'specialist-brief' && (
+        <div>
+          <dt className="text-sm text-muted">Customer’s proposed use</dt>
+          <dd>
+            {content.proposedUse ? (
+              <>
+                {content.proposedUse.text}{' '}
+                <Sources refs={content.proposedUse.sources} scope={scope} />
+              </>
+            ) : (
+              <span className="text-unresolved">
+                Not found in the evidence this agent consulted
+              </span>
+            )}
+          </dd>
+        </div>
+      )}
+      {[content.recording, content.composition].map((finding) => (
+        <div key={finding.right}>
+          <dt className="text-sm text-muted">
+            {finding.right === 'recording' ? 'Recording' : 'Composition'}
+          </dt>
+          <dd>
+            {finding.holder ?? 'No confirmed holder'}{' '}
+            <StatusTag status={finding.status} />{' '}
+            <Sources refs={finding.sources} scope={scope} />
+          </dd>
+        </div>
+      ))}
+      <div>
+        <dt className="text-sm text-muted">Leads to check</dt>
+        <dd>
+          {content.leads.length === 0
+            ? 'None'
+            : content.leads.map((lead) => (
+                <p key={lead.party}>
+                  {lead.party} <Sources refs={lead.sources} scope={scope} />
+                </p>
+              ))}
+        </dd>
+      </div>
+      <div>
+        <dt className="text-sm text-muted">Directory lookup</dt>
+        <dd>{content.lookup.detail}</dd>
+      </div>
+      <div>
+        <dt className="text-sm text-muted">Still unanswered</dt>
+        <dd>
+          <ul className="list-disc pl-5">
+            {content.openQuestions.map((question) => (
+              <li key={question}>{question}</li>
+            ))}
+          </ul>
+        </dd>
+      </div>
+    </dl>
+  )
+}

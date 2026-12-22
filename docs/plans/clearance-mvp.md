@@ -1,7 +1,7 @@
 # Clearance MVP
 
 Work: clearance-mvp
-Status: draft
+Status: accepted
 Related: [Product brief](../briefs/clearance.md), [Living system model](../architecture/system-model.md)
 Supersedes: none
 

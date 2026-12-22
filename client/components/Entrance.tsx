@@ -1,0 +1,80 @@
+import type { Role } from '../../models/clearance.ts'
+import { useSession, useTakeRole } from '../hooks/useSession.ts'
+
+const entrances: {
+  role: Role
+  title: string
+  detail: string
+  action: string
+  edge: string
+}[] = [
+  {
+    role: 'employee',
+    title: 'Experience an agent',
+    detail:
+      'Open a customer’s sample enquiry with the company’s Rights Research Agent. Check what it found against the records, then decide what work to save.',
+    action: 'Open the case files',
+    edge: 'border-t-production',
+  },
+  {
+    role: 'developer',
+    title: 'Build an agent',
+    detail:
+      'Compose a new agent from company resources. Test it on worked examples, find out why it falls short, and release a version employees can use.',
+    action: 'Open the workbench',
+    edge: 'border-t-development',
+  },
+]
+
+export default function Entrance() {
+  const { data: session, isPending } = useSession()
+  const takeRole = useTakeRole()
+
+  return (
+    <>
+      <div className="max-w-prose space-y-3 py-4">
+        <h1 className="text-3xl">
+          “Can we sample this?” is two questions, and the records rarely answer
+          both.
+        </h1>
+        <p>
+          A recording and the composition underneath it can belong to different
+          people. Clearance Music Services uses agents to gather what is known,
+          show what is not, and prepare the next piece of work for a person to
+          approve.
+        </p>
+      </div>
+      {isPending && <p role="status">Loading the company…</p>}
+      <div className="grid gap-5 md:grid-cols-2">
+        {session &&
+          entrances.map((entrance) => {
+            const persona = session.personas.find(
+              (p) => p.role === entrance.role,
+            )
+            if (!persona) return null
+            return (
+              <section
+                key={entrance.role}
+                className={`panel flex flex-col gap-3 border-t-4 ${entrance.edge}`}
+              >
+                <h2 className="text-xl">{entrance.title}</h2>
+                <p>{entrance.detail}</p>
+                <p className="text-sm text-muted">
+                  You act as {persona.name}, {persona.title.toLowerCase()}, in{' '}
+                  <span className="capitalize">{persona.environment}</span>.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary mt-auto self-start"
+                  disabled={takeRole.isPending}
+                  onClick={() => takeRole.mutate(persona.id)}
+                >
+                  {entrance.action}
+                </button>
+              </section>
+            )
+          })}
+      </div>
+    </>
+  )
+}

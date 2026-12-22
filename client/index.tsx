@@ -1,13 +1,34 @@
 import { createRoot } from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
 import { RouterProvider } from 'react-router/dom'
 import { createBrowserRouter } from 'react-router'
+import { ApiError } from './apis/clearance.ts'
 import routes from './routes.tsx'
 import { Auth0Provider } from '@auth0/auth0-react'
 
 const router = createBrowserRouter(routes)
-const queryClient = new QueryClient()
+
+/** A refusal can mean the role changed in another tab, so ask who is active. */
+function recheckSession(error: Error) {
+  if (error instanceof ApiError && [401, 403].includes(error.status))
+    queryClient.invalidateQueries({ queryKey: ['session'] })
+}
+
+const queryClient: QueryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: recheckSession }),
+  mutationCache: new MutationCache({ onError: recheckSession }),
+  defaultOptions: {
+    queries: {
+      retry: (failures, error) => !(error instanceof ApiError) && failures < 2,
+    },
+  },
+})
 
 /**
  * Authentication scaffolding is retained for a later architecture decision.

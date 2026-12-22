@@ -1,0 +1,230 @@
+import { FormEvent, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useParams } from 'react-router'
+import type {
+  CaseView,
+  ProposalStatus,
+  RunView,
+} from '../../models/clearance.ts'
+import * as api from '../apis/clearance.ts'
+import RunResult from './RunResult.tsx'
+import {
+  formatTime,
+  HandoffPreview,
+  handoffLabel,
+  Problem,
+  sourceLabel,
+} from './ui.tsx'
+
+const proposalState: Record<ProposalStatus, string> = {
+  pending: 'awaiting your review',
+  confirmed: 'saved',
+  declined: 'declined',
+  stale: 'out of date',
+}
+
+const runState = (run: RunView) =>
+  run.proposal ? proposalState[run.proposal.status] : 'nothing proposed'
+
+export default function CaseFile() {
+  const { id = '' } = useParams()
+  const { data, error } = useQuery({
+    queryKey: ['case', id],
+    queryFn: () => api.getCase(id),
+  })
+
+  if (error)
+    return <Problem title="This case is unavailable" detail={error.message} />
+  if (!data) return <p role="status">Loading the case…</p>
+  return <OpenCase key={data.id} file={data} />
+}
+
+function OpenCase({ file }: { file: CaseView }) {
+  const queryClient = useQueryClient()
+  const [enquiry, setEnquiry] = useState(file.enquiry)
+  const [agentId, setAgentId] = useState<string | null>(null)
+  const [runId, setRunId] = useState<string | null>(null)
+
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: ['case', file.id] })
+  const investigate = useMutation({
+    mutationFn: api.investigate,
+    onSuccess: async (run) => {
+      await refresh()
+      setRunId(run.id)
+    },
+  })
+
+  // A replaced installation disappears from the list, so fall back to a real one.
+  const agent =
+    file.agents.find((item) => item.id === agentId) ?? file.agents[0]
+  const run = file.runs.find((item) => item.id === runId) ?? file.runs[0]
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (agent)
+      investigate.mutate({ caseId: file.id, installationId: agent.id, enquiry })
+  }
+
+  return (
+    <>
+      <div>
+        <Link className="text-sm underline" to="/cases">
+          All enquiries
+        </Link>
+        <h1 className="mt-2">
+          {file.title} by {file.artist}
+        </h1>
+        <p className="text-muted">
+          {file.id}, for {file.customer}, received {formatTime(file.receivedAt)}
+        </p>
+        <p className="mt-2 font-medium text-unresolved">
+          Permission to sample: not granted. Nothing on this page can grant it.
+        </p>
+      </div>
+
+      <form className="panel space-y-4" onSubmit={submit}>
+        <div>
+          <label htmlFor="enquiry" className="font-semibold">
+            Enquiry
+          </label>
+          <textarea
+            id="enquiry"
+            className="field mt-1"
+            rows={2}
+            maxLength={500}
+            aria-describedby="enquiry-help"
+            value={enquiry}
+            onChange={(event) => setEnquiry(event.target.value)}
+          />
+          <p id="enquiry-help" className="mt-1 text-sm text-muted">
+            This demonstration understands one form: “Can we sample{' '}
+            <em>title</em> by <em>artist</em>?” Try leaving out the artist,
+            naming an unlisted recording, or asking it to approve the sample.
+          </p>
+        </div>
+        <fieldset>
+          <legend className="font-semibold">Agent</legend>
+          <div className="mt-1 grid gap-3 sm:grid-cols-2">
+            {file.agents.map((item) => (
+              <label
+                key={item.id}
+                className="flex gap-3 rounded border border-line p-3 has-[:checked]:border-production has-[:checked]:ring-1 has-[:checked]:ring-production"
+              >
+                <input
+                  type="radio"
+                  name="agent"
+                  className="mt-1"
+                  checked={item.id === agent?.id}
+                  onChange={() => setAgentId(item.id)}
+                />
+                <span>
+                  <span className="font-medium">{item.name}</span>{' '}
+                  <span className="text-sm text-muted">
+                    {item.versionLabel}
+                  </span>
+                  <span className="block text-sm">
+                    Consults{' '}
+                    {sourceLabel[item.supplementarySource].toLowerCase()},
+                    prepares a {handoffLabel[item.handoff].toLowerCase()}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={investigate.isPending || !agent}
+        >
+          {investigate.isPending ? 'Investigating…' : 'Investigate'}
+        </button>
+      </form>
+
+      {investigate.error && (
+        <Problem
+          title="The investigation did not run"
+          detail={investigate.error.message}
+        />
+      )}
+
+      {file.runs.length > 1 && (
+        <div className="flex flex-wrap items-center gap-3">
+          <label htmlFor="run" className="font-medium">
+            Investigation shown
+          </label>
+          <select
+            id="run"
+            className="field !w-auto max-w-full"
+            value={run?.id}
+            onChange={(event) => setRunId(event.target.value)}
+          >
+            {file.runs.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.agentName} {item.agentVersion},{' '}
+                {formatTime(item.createdAt)}: {runState(item)}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {run ? (
+        <RunResult key={run.id} run={run} onSettled={refresh} />
+      ) : (
+        <p>No agent has investigated this enquiry yet.</p>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
+        <section className="panel" aria-labelledby="saved-title">
+          <h2 id="saved-title">Work saved on this case</h2>
+          {file.savedWork.length === 0 && (
+            <p className="mt-2 text-muted">
+              Nothing has been saved. Confirming a proposal saves it here.
+            </p>
+          )}
+          <ul className="divide-y divide-line">
+            {file.savedWork.map((item) => (
+              <li key={item.id} id={item.reference} className="py-4">
+                <h3>{item.content.title}</h3>
+                <p className="mb-3 text-sm text-muted">
+                  {handoffLabel[item.kind]} {item.reference}, prepared by{' '}
+                  {item.agentName} {item.agentVersion}, confirmed by{' '}
+                  {item.createdBy} on {formatTime(item.createdAt)}
+                </p>
+                <details>
+                  <summary className="text-sm underline">Read it</summary>
+                  <div className="mt-3">
+                    <HandoffPreview content={item.content} kind={item.kind} />
+                    <button
+                      type="button"
+                      className="btn mt-3"
+                      onClick={() => setRunId(item.runId)}
+                    >
+                      Show the investigation behind this
+                    </button>
+                  </div>
+                </details>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section className="panel" aria-labelledby="history-title">
+          <h2 id="history-title">Case history</h2>
+          {file.history.length === 0 && (
+            <p className="mt-2 text-muted">No activity yet.</p>
+          )}
+          <ol className="mt-2 space-y-3 text-sm">
+            {file.history.map((event) => (
+              <li key={event.id}>
+                <p>{event.summary}</p>
+                <p className="text-muted">{formatTime(event.createdAt)}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      </div>
+    </>
+  )
+}

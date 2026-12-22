@@ -1,0 +1,207 @@
+import { FormEvent, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type {
+  CuratedText,
+  DraftChoices,
+  Option,
+  WorkbenchView,
+} from '../../models/clearance.ts'
+import * as api from '../apis/clearance.ts'
+import EvaluationPanel from './EvaluationPanel.tsx'
+import ReleasePanel from './ReleasePanel.tsx'
+import { Checks, Problem } from './ui.tsx'
+
+export default function Workbench() {
+  const queryClient = useQueryClient()
+  const { data, error } = useQuery({
+    queryKey: ['workbench'],
+    queryFn: api.getWorkbench,
+  })
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: ['workbench'] })
+
+  if (error)
+    return (
+      <Problem title="The workbench is unavailable" detail={error.message} />
+    )
+  if (!data) return <p role="status">Loading the workbench…</p>
+
+  return (
+    <>
+      <h1>Agent workbench</h1>
+      <section className="panel max-w-prose space-y-2" aria-labelledby="need">
+        <p className="text-sm text-muted">Request from {data.need.requester}</p>
+        <h2 id="need">{data.need.title}</h2>
+        <p>{data.need.detail}</p>
+      </section>
+      <Compose view={data} onSaved={refresh} />
+      <EvaluationPanel view={data} onEvaluated={refresh} />
+      <ReleasePanel view={data} onChanged={refresh} />
+    </>
+  )
+}
+
+function Choice<T extends string>({
+  legend,
+  name,
+  options,
+  value,
+  onChange,
+}: {
+  legend: string
+  name: string
+  options: Option<T>[]
+  value: T | null
+  onChange: (value: T) => void
+}) {
+  return (
+    <fieldset>
+      <legend className="font-semibold">{legend}</legend>
+      <div className="mt-1 grid gap-3 sm:grid-cols-2">
+        {options.map((option) => (
+          <label
+            key={option.id}
+            className="flex gap-3 rounded border border-line p-3 has-[:checked]:border-development has-[:checked]:ring-1 has-[:checked]:ring-development"
+          >
+            <input
+              type="radio"
+              name={name}
+              required
+              className="mt-1"
+              checked={value === option.id}
+              onChange={() => onChange(option.id)}
+            />
+            <span className="font-medium">
+              {option.title}
+              <span className="block text-sm font-normal">
+                {option.description}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+function Curated({ label, text }: { label: string; text: CuratedText }) {
+  return (
+    <details>
+      <summary>
+        <span className="font-medium">{label}:</span> {text.title}{' '}
+        <span className="text-sm text-muted">revision {text.revision}</span>
+      </summary>
+      <pre className="code mt-2">{text.body}</pre>
+    </details>
+  )
+}
+
+function Compose({
+  view,
+  onSaved,
+}: {
+  view: WorkbenchView
+  onSaved: () => Promise<unknown>
+}) {
+  const { draft } = view
+  const [name, setName] = useState(draft?.name ?? '')
+  const [source, setSource] = useState(draft?.supplementarySource ?? null)
+  const [handoff, setHandoff] = useState(draft?.handoff ?? null)
+  const save = useMutation({ mutationFn: api.saveDraft, onSuccess: onSaved })
+
+  const unsaved =
+    !draft ||
+    draft.name !== name.trim() ||
+    draft.supplementarySource !== source ||
+    draft.handoff !== handoff
+  const workflow = view.workflows.find((item) => item.handoff === handoff)
+
+  function submit(event: FormEvent) {
+    event.preventDefault()
+    if (!source || !handoff) return
+    const choices: DraftChoices = {
+      name: name.trim(),
+      supplementarySource: source,
+      handoff,
+    }
+    save.mutate(choices)
+  }
+
+  return (
+    <section className="panel space-y-5" aria-labelledby="compose">
+      <h2 id="compose">Compose</h2>
+      <form className="space-y-5" onSubmit={submit}>
+        <div className="max-w-sm">
+          <label htmlFor="agent-name" className="font-semibold">
+            Agent name
+          </label>
+          <input
+            id="agent-name"
+            className="field mt-1"
+            required
+            maxLength={60}
+            autoComplete="off"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </div>
+        <Choice
+          legend="Supplementary evidence"
+          name="source"
+          options={view.supplementarySources}
+          value={source}
+          onChange={setSource}
+        />
+        <p className="text-sm text-muted">
+          Every agent also consults {view.commonSources.join(', ')}.
+        </p>
+        <Choice
+          legend="Work it prepares"
+          name="handoff"
+          options={view.handoffs}
+          value={handoff}
+          onChange={setHandoff}
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={!unsaved || save.isPending}
+          >
+            Save draft
+          </button>
+          <p role="status" className="text-sm">
+            {unsaved
+              ? draft
+                ? 'You have unsaved changes. Evaluation uses the saved draft.'
+                : 'Nothing saved yet.'
+              : 'Draft saved. Employees cannot see it.'}
+          </p>
+        </div>
+      </form>
+      {save.error && (
+        <Problem title="The draft was not saved" detail={save.error.message} />
+      )}
+      <div className="space-y-3 border-t border-line pt-4">
+        <h3>Instructions the agent will follow</h3>
+        <p className="max-w-prose text-sm text-muted">
+          Written and maintained by the company. They guide the AI. They do not
+          grant it any authority, and the platform checks its response
+          separately.
+        </p>
+        <Curated label="Agent instructions" text={view.instructions} />
+        <Curated label="Task prompt" text={view.prompt} />
+        {workflow && <Curated label="Workflow" text={workflow} />}
+      </div>
+      {draft && (
+        <div className="space-y-2 border-t border-line pt-4">
+          <h3>Can the saved draft run?</h3>
+          <p className="max-w-prose text-sm text-muted">
+            Compatibility only. Whether it is any use is what evaluation tests.
+          </p>
+          <Checks checks={draft.compatibility} />
+        </div>
+      )}
+    </section>
+  )
+}
