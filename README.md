@@ -1,32 +1,38 @@
-# Boilerplate: Fullstack with Sass
+# Clearance
 
-## Setup
+Local fullstack application shell prepared for a new development project.
 
-### What's included
+## What's included
 
-This repo includes:
+This repository currently provides scaffolding only:
 
-* frontend routing via react-router
-* an auth0 setup waiting to be configured
-* database connection and knex configuration
-* configuration for Vitest and testing library
-* configuration for server-side debugging in VS Code
-* configuration for preprocessing css with tailwind support
+* React client with Vite, react-router, and TanStack Query
+* Express server with a Vite `/api` proxy in development
+* SQLite database connection and Knex configuration
+* Auth0 client and server modules retained as unused scaffolding
+* Tailwind CSS preprocessing
+* TypeScript, ESLint, Prettier, and Vitest scripts
 
-### Installation
+The retained libraries and modules are existing template scaffolding. They are not accepted product or architecture decisions.
 
-#### **From the Github UI**
+The local shell boots without external authentication credentials. Auth0 remains unconfigured until a later decision.
 
-See the instructions [here](https://docs.github.com/en/free-pro-team@latest/github/creating-cloning-and-archiving-repositories/creating-a-repository-from-a-template) to use Github's feature to create a new repo from a template.
+## Installation
 
 ```
-git clone [your-project-ssh-address]
-cd [your-project-name]
-npm install # to install dependencies
-npm run dev # to start the dev server
+npm install
+npm run dev
 ```
 
-You can find the server running on [http://localhost:3000](http://localhost:3000) and the client running on [http://localhost:5173](http://localhost:5173).
+`package-lock.json` is committed so installs can be reproduced with `npm ci`.
 
----
-[Provide feedback on this repo](https://docs.google.com/forms/d/e/1FAIpQLSfw4FGdWkLwMLlUaNQ8FtP2CTJdGDUv6Xoxrh19zIrJSkvT4Q/viewform?usp=pp_url&entry.1958421517=boilerplate-fullstack)
+The server runs on [http://localhost:3000](http://localhost:3000) and the client runs on [http://localhost:5173](http://localhost:5173).
+
+## Useful commands
+
+```
+npm run build    # production client and server build
+npm run lint     # ESLint
+npx tsc --noEmit # TypeScript check
+npm test         # Vitest; an empty suite is expected at this stage
+```

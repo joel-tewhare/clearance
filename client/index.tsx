@@ -9,23 +9,38 @@ import { Auth0Provider } from '@auth0/auth0-react'
 const router = createBrowserRouter(routes)
 const queryClient = new QueryClient()
 
+/**
+ * Authentication scaffolding is retained for a later architecture decision.
+ * Leave these empty for local development; the app shell boots without them.
+ * TODO: replace domain, clientId, and audience if Auth0 is later accepted.
+ */
+const auth0Domain = ''
+const auth0ClientId = ''
+const auth0Audience = ''
+const auth0Configured = Boolean(auth0Domain && auth0ClientId)
+
+const app = (
+  <QueryClientProvider client={queryClient}>
+    <RouterProvider router={router} />
+    <ReactQueryDevtools />
+  </QueryClientProvider>
+)
+
 document.addEventListener('DOMContentLoaded', () => {
   createRoot(document.getElementById('app') as HTMLElement).render(
-    /**
-     * TODO: replace domain, clientId, and audience
-     */
-    <Auth0Provider
-      domain=""
-      clientId=""
-      authorizationParams={{
-        redirect_uri: window.location.origin,
-        audience: '',
-      }}
-    >
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-        <ReactQueryDevtools />
-      </QueryClientProvider>
-    </Auth0Provider>,
+    auth0Configured ? (
+      <Auth0Provider
+        domain={auth0Domain}
+        clientId={auth0ClientId}
+        authorizationParams={{
+          redirect_uri: window.location.origin,
+          audience: auth0Audience,
+        }}
+      >
+        {app}
+      </Auth0Provider>
+    ) : (
+      app
+    ),
   )
 })
