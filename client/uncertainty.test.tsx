@@ -170,7 +170,7 @@ describe('an uncertain change of role', () => {
   it('continues from the entrance once the role is known to be active', async () => {
     open()
     faults = role('unread')
-    await click('Open the case files')
+    await click('Open case files')
     await shows('Open sample enquiries')
     expect(page()).not.toMatch(unsure)
   })
@@ -180,7 +180,7 @@ describe('an uncertain change of role', () => {
     async (fault) => {
       open()
       faults = role(fault)
-      await click('Open the case files')
+      await click('Open case files')
       await shows(unsure)
     },
   )
@@ -234,7 +234,7 @@ describe('an uncertain reset', () => {
     async (fault) => {
       await composed()
       await reset(fault)
-      await shows('Experience an agent')
+      await shows('Use an Agent')
       expect(page()).not.toContain('Draft saved')
       expect(page()).not.toMatch(unsure)
       expect(await countOf(db, 'drafts')).toBe(0)
@@ -411,7 +411,7 @@ describe('a reset that never arrived', () => {
     })
     await db('sessions').del()
     cookie = ''
-    open('/')
+    open('/cases')
     faults = [{ method: 'POST', path: /reset$/, fault: 'unsent' }]
     await click('Reset demonstration')
     await click('Reset everything')

@@ -74,7 +74,7 @@ Use the existing system sans stack for reading and controls. Use the system mono
 
 ## Components
 
-**Header.** A cream company line with a coffee rule and a small crop mark. Brand, current role, destination and a named environment stamp remain visible. Production and Development stamps use their environment colour.
+**Header.** Operational pages keep a cream company line with a coffee rule and a small crop mark. Brand, current role, destination and a named environment stamp remain visible. Production and Development stamps use their environment colour. The entrance uses the company name as the page heading and has no navbar.
 
 **Index.** The employee case keeps an index of open enquiries. The workbench keeps an index of Request, Compose, Evaluate and Release. The rail is cobalt with white text. The current item is marked in weight and a rule. Index links keep a 40px target.
 
@@ -97,7 +97,7 @@ Use the existing system sans stack for reading and controls. Use the system mono
 ## Responsive behaviour
 
 - Narrow layouts stack the register index, case columns, choices and release actions.
-- The header keeps environment, role and the main destination reachable.
+- Operational pages keep environment, role and the main destination reachable. The entrance remains a heading, introduction and two equal choices.
 - Evaluation results remain fully readable at 390px without page-level horizontal overflow.
 - Touch targets stay at least 40px high.
 
