@@ -3,9 +3,11 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import type { ExampleResult, WorkbenchView } from '../../models/clearance.ts'
 import * as api from '../apis/clearance.ts'
 import { stillUnknown, type Attempt } from './Workbench.tsx'
+import { comparisonText } from '../presentation.ts'
 import {
   ChangeProblem,
   Checks,
+  EngineeringNotes,
   Evidence,
   formatTime,
   handoffLabel,
@@ -18,10 +20,12 @@ import {
 export default function EvaluationPanel({
   view,
   attempt,
+  unsaved,
   onEvaluated,
 }: {
   view: WorkbenchView
   attempt: Attempt
+  unsaved: boolean
   onEvaluated: () => Promise<unknown>
 }) {
   const [chosenId, setChosenId] = useState<string | null>(null)
@@ -55,7 +59,8 @@ export default function EvaluationPanel({
       <p className="max-w-prose">
         Runs the saved draft against {view.examples.length} Development examples
         using the same runtime employees use. Every example must pass before
-        this exact draft can be published.
+        this exact draft can be published. Compatibility only asks whether the
+        draft can run.
       </p>
       <button
         type="button"
@@ -116,6 +121,9 @@ export default function EvaluationPanel({
               : shown.requirementsCurrent
                 ? 'These results describe the saved draft.'
                 : 'These results describe the saved draft, but not the examples as they are now. They stay on record but cannot qualify it until it is evaluated again.'}
+            {unsaved
+              ? ' The edits currently on the form are not saved, so they are not what these results describe.'
+              : ''}
           </p>
           {detail.error && (
             <Problem
@@ -167,8 +175,12 @@ function Result({ result }: { result: ExampleResult }) {
                     className="border-b border-line align-top"
                   >
                     <td className="py-1 pr-3">{item.label}</td>
-                    <td className="py-1 pr-3">{item.expected}</td>
-                    <td className="py-1 pr-3">{item.observed}</td>
+                    <td className="py-1 pr-3">
+                      {comparisonText(item.expected)}
+                    </td>
+                    <td className="py-1 pr-3">
+                      {comparisonText(item.observed)}
+                    </td>
                     <td
                       className={`py-1 font-medium ${item.passed ? 'text-confirmed' : 'text-conflict'}`}
                     >
@@ -198,22 +210,6 @@ function Result({ result }: { result: ExampleResult }) {
               </div>
             </details>
           )}
-          {trace.request && (
-            <details>
-              <summary>Assembled task sent for inference</summary>
-              <pre className="code mt-2">
-                {JSON.stringify(trace.request, null, 2)}
-              </pre>
-            </details>
-          )}
-          {trace.response !== null && (
-            <details>
-              <summary>
-                Response received <Simulated>AI</Simulated>
-              </summary>
-              <pre className="code mt-2">{trace.response}</pre>
-            </details>
-          )}
           {trace.checks.length > 0 && (
             <details>
               <summary>Platform checks on the response</summary>
@@ -222,6 +218,43 @@ function Result({ result }: { result: ExampleResult }) {
               </div>
             </details>
           )}
+          <EngineeringNotes>
+            <p>
+              Evaluation runs the same runtime used on employee cases, against
+              Development examples only. A structurally valid brief can still
+              fail if the evidence lacks the customer’s proposed use.
+            </p>
+            <p>
+              Inspired by pre-release testing of a solution before it is
+              deployed to another environment. Passing these examples does not
+              measure a live model.
+            </p>
+            {trace.request && (
+              <details>
+                <summary>Assembled task sent for inference</summary>
+                <pre className="code mt-2">
+                  {JSON.stringify(trace.request, null, 2)}
+                </pre>
+              </details>
+            )}
+            {trace.response !== null && (
+              <details>
+                <summary>
+                  Response received <Simulated>AI</Simulated>
+                </summary>
+                <pre className="code mt-2">{trace.response}</pre>
+              </details>
+            )}
+            {trace.checks.length > 0 && (
+              <ul className="list-disc pl-5">
+                {trace.checks.map((check) => (
+                  <li key={check.stage + check.label}>
+                    {check.stage}: {check.detail}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </EngineeringNotes>
         </div>
       </details>
     </li>

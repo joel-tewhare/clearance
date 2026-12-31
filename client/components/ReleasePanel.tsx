@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import type { WorkbenchView } from '../../models/clearance.ts'
 import * as api from '../apis/clearance.ts'
+import { operationalVersion } from '../presentation.ts'
 import {
   ChangeProblem,
   Checks,
+  EngineeringNotes,
   formatTime,
   handoffLabel,
   Problem,
@@ -168,12 +170,11 @@ export default function ReleasePanel({
           {view.installations.map((item) => (
             <li key={item.id}>
               <span className="font-medium">{item.name}</span>{' '}
-              {item.versionLabel}
+              {operationalVersion(item.versionLabel)}
               <span className="block text-sm text-muted">
                 {sourceLabel[item.supplementarySource]},{' '}
                 {handoffLabel[item.handoff].toLowerCase()}, installed{' '}
-                {formatTime(item.installedAt)}, definition{' '}
-                <code>{item.fingerprint.slice(0, 12)}</code>
+                {formatTime(item.installedAt)}
               </span>
             </li>
           ))}
@@ -206,6 +207,31 @@ export default function ReleasePanel({
           </ul>
         </div>
       )}
+
+      <EngineeringNotes>
+        <p>
+          Publishing fixes a Development version. Deployment installs that
+          version in Production. Employees see no change until deployment
+          succeeds. A failed deployment leaves the installed agents unchanged.
+        </p>
+        <p>
+          Inspired by solution versioning and environment deployment, including
+          a connection that must exist in the target environment. This is a
+          local demonstration, not a Microsoft product.
+        </p>
+        {view.versions.map((version) => (
+          <p key={version.id}>
+            {version.name} v{version.number} fingerprint:{' '}
+            {version.fingerprint.slice(0, 12)}.
+          </p>
+        ))}
+        {view.installations.map((item) => (
+          <p key={item.id}>
+            Installed {item.name}: stored version label {item.versionLabel},
+            definition {item.fingerprint.slice(0, 12)}.
+          </p>
+        ))}
+      </EngineeringNotes>
     </section>
   )
 }

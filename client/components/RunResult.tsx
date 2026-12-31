@@ -8,9 +8,11 @@ import type {
   SavedHandoff,
 } from '../../models/clearance.ts'
 import * as api from '../apis/clearance.ts'
+import { operationalVersion } from '../presentation.ts'
 import {
   ChangeProblem,
   Checks,
+  EngineeringNotes,
   Evidence,
   HandoffPreview,
   handoffLabel,
@@ -33,11 +35,6 @@ function FindingCard({ finding, scope }: { finding: Finding; scope: string }) {
   return (
     <section className="panel space-y-2">
       <h3>{recording ? 'The recording' : 'The composition'}</h3>
-      <p className="text-sm text-muted">
-        {recording
-          ? 'The recorded performance being sampled'
-          : 'The music and lyrics underneath it'}
-      </p>
       <p className="text-lg">
         {finding.holder ?? 'No confirmed holder'}{' '}
         <StatusTag status={finding.status} />
@@ -45,6 +42,14 @@ function FindingCard({ finding, scope }: { finding: Finding; scope: string }) {
       <Sources refs={finding.sources} scope={scope} />
     </section>
   )
+}
+
+function handoffHeading(kind: SavedHandoff['kind'], status: ProposalStatus) {
+  const label = handoffLabel[kind].toLowerCase()
+  if (status === 'confirmed') return `Saved ${label}`
+  if (status === 'declined') return `Declined ${label}`
+  if (status === 'stale') return `Out-of-date ${label}`
+  return `Proposed ${label}`
 }
 
 export default function RunResult({
@@ -99,22 +104,30 @@ export default function RunResult({
     !api.wasRefused(problem) &&
     proposal !== null &&
     proposal.status !== 'pending'
+  const pending = proposal?.status === 'pending'
 
   return (
     <section className="space-y-5" aria-labelledby="run-title">
       <div role="status">
         <h2 id="run-title">
           {proposal && (proposal.status !== 'pending' || !current)
-            ? 'Investigation result'
+            ? proposal.status === 'confirmed'
+              ? 'Saved work from this investigation'
+              : 'Investigation result'
             : outcomeTitle[run.outcome]}
         </h2>
-        <p className="max-w-prose">{run.message}</p>
+        <p className="max-w-prose">
+          {proposal?.status === 'confirmed'
+            ? 'This investigation was saved on the case. The enquiry itself is still unresolved.'
+            : run.message}
+        </p>
         <p className="mt-1 text-sm text-muted">
-          {run.agentName} {run.agentVersion}, asked “{run.enquiry}”
+          {run.agentName} {operationalVersion(run.agentVersion)}, asked “
+          {run.enquiry}”
         </p>
       </div>
 
-      {run.findings.length > 0 && (
+      {!proposal && run.findings.length > 0 && (
         <div className="grid gap-5 md:grid-cols-2">
           {run.findings.map((finding) => (
             <FindingCard key={finding.right} finding={finding} scope={scope} />
@@ -138,17 +151,25 @@ export default function RunResult({
             <section className="panel space-y-4" aria-labelledby="proposal">
               <div>
                 <p className="text-sm text-muted">
-                  Proposed {handoffLabel[proposal.kind].toLowerCase()}
+                  {handoffHeading(proposal.kind, proposal.status)}
                 </p>
                 <h3 id="proposal" className="text-lg">
                   {proposal.content.title}
                 </h3>
               </div>
-              <HandoffPreview
-                content={proposal.content}
-                kind={proposal.kind}
-                scope={scope}
-              />
+              {proposal.status !== 'confirmed' && (
+                <HandoffPreview
+                  content={proposal.content}
+                  kind={proposal.kind}
+                  scope={scope}
+                />
+              )}
+              {proposal.status === 'confirmed' && (
+                <p>
+                  The saved {handoffLabel[proposal.kind].toLowerCase()} is
+                  listed with the work on this case.
+                </p>
+              )}
               {proposal.status === 'pending' && !current && (
                 <p role="status" className="font-medium text-unresolved">
                   Whether this was saved is not known until the case can be read
@@ -221,7 +242,7 @@ export default function RunResult({
         </div>
 
         <div className="space-y-5">
-          {run.lookup && (
+          {!proposal && run.lookup && (
             <section className="panel space-y-2">
               <h3>Rights-holder directory</h3>
               <Simulated>external service</Simulated>
@@ -229,13 +250,49 @@ export default function RunResult({
             </section>
           )}
           {run.evidence.length > 0 && (
-            <section className="panel">
-              <h3>Evidence consulted</h3>
-              <Evidence items={run.evidence} scope={scope} />
-            </section>
+            <details className="panel" id={scope}>
+              <summary className="font-semibold">
+                Evidence consulted ({run.evidence.length})
+              </summary>
+              <div className="mt-3">
+                <Evidence items={run.evidence} scope={scope} />
+              </div>
+            </details>
           )}
         </div>
       </div>
+
+      <EngineeringNotes>
+        <p>
+          This investigation used the installed agent definition. Recording and
+          composition stay separate. A directory result is a lead, not confirmed
+          ownership.
+        </p>
+        <p>
+          Inspired by environment-separated business applications: the employee
+          sees Production work, while the definition was released from
+          Development. This is a local demonstration, not a Microsoft product.
+        </p>
+        <p>
+          Stored version label: {run.agentVersion}. Outcome: {run.outcome}.
+          {run.stage ? ` Stage: ${run.stage}.` : ''}
+        </p>
+        {run.checks.length > 0 && (
+          <ul className="list-disc pl-5">
+            {run.checks.map((check) => (
+              <li key={check.stage + check.label}>
+                {check.stage}: {check.detail}
+              </li>
+            ))}
+          </ul>
+        )}
+        {pending && (
+          <p>
+            Confirmation rechecks the saved proposal against current case
+            evidence before any work is written.
+          </p>
+        )}
+      </EngineeringNotes>
     </section>
   )
 }

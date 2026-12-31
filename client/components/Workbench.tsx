@@ -1,4 +1,4 @@
-import { FormEvent, useRef, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   CuratedText,
@@ -9,7 +9,13 @@ import type {
 import * as api from '../apis/clearance.ts'
 import EvaluationPanel from './EvaluationPanel.tsx'
 import ReleasePanel from './ReleasePanel.tsx'
-import { ChangeProblem, Checks, OutOfDate, Problem } from './ui.tsx'
+import {
+  ChangeProblem,
+  Checks,
+  EngineeringNotes,
+  OutOfDate,
+  Problem,
+} from './ui.tsx'
 
 export default function Workbench() {
   const queryClient = useQueryClient()
@@ -31,6 +37,7 @@ export default function Workbench() {
       return attempts.current
     },
   }
+  const [unsaved, setUnsaved] = useState(false)
 
   if (error && (!data || api.wasRefused(error)))
     return (
@@ -60,8 +67,14 @@ export default function Workbench() {
         current={!error}
         attempt={attempt}
         onSaved={refresh}
+        onUnsaved={setUnsaved}
       />
-      <EvaluationPanel view={data} attempt={attempt} onEvaluated={refresh} />
+      <EvaluationPanel
+        view={data}
+        attempt={attempt}
+        unsaved={unsaved}
+        onEvaluated={refresh}
+      />
       <ReleasePanel
         view={data}
         current={!error}
@@ -119,12 +132,18 @@ function Curated({ label, text }: { label: string; text: CuratedText }) {
   return (
     <details>
       <summary>
-        <span className="font-medium">{label}:</span> {text.title}{' '}
-        <span className="text-sm text-muted">revision {text.revision}</span>
+        <span className="font-medium">{label}:</span> {text.title}
       </summary>
       <pre className="code mt-2">{text.body}</pre>
     </details>
   )
+}
+
+function compatibilitySummary(checks: { passed: boolean }[]) {
+  const failed = checks.filter((check) => !check.passed).length
+  if (failed === 0)
+    return `All ${checks.length} compatibility checks passed. Whether the draft is any use is what evaluation tests.`
+  return `${failed} compatibility ${failed === 1 ? 'check needs' : 'checks need'} attention before this draft can run.`
 }
 
 /** Shared by every change on the workbench, so a later one supersedes. */
@@ -152,12 +171,14 @@ function Compose({
   current,
   attempt,
   onSaved,
+  onUnsaved,
 }: {
   view: WorkbenchView
   /** False while the workbench could not be read again. */
   current: boolean
   attempt: Attempt
   onSaved: () => Promise<unknown>
+  onUnsaved: (unsaved: boolean) => void
 }) {
   const { draft } = view
   const [name, setName] = useState(draft?.name ?? '')
@@ -181,6 +202,10 @@ function Compose({
     draft.name !== name.trim() ||
     draft.supplementarySource !== source ||
     draft.handoff !== handoff
+  const editsUnsaved = Boolean(draft && unsaved)
+  useEffect(() => {
+    onUnsaved(editsUnsaved)
+  }, [editsUnsaved, onUnsaved])
   const workflow = view.workflows.find((item) => item.handoff === handoff)
 
   function submit(event: FormEvent) {
@@ -237,12 +262,15 @@ function Compose({
           >
             Save draft
           </button>
-          <p role="status" className="text-sm">
+          <p
+            role="status"
+            className={`text-sm ${unsaved && draft ? 'font-medium text-unresolved' : ''}`}
+          >
             {!current
               ? ''
               : unsaved
                 ? draft
-                  ? 'You have unsaved changes. Evaluation uses the saved draft.'
+                  ? 'You have unsaved changes. The saved draft is unchanged until you save. Evaluation and release use the saved draft only.'
                   : 'Nothing saved yet.'
                 : 'Draft saved. Employees cannot see it.'}
           </p>
@@ -265,12 +293,54 @@ function Compose({
       {draft && (
         <div className="space-y-2 border-t border-line pt-4">
           <h3>Can the saved draft run?</h3>
-          <p className="max-w-prose text-sm text-muted">
-            Compatibility only. Whether it is any use is what evaluation tests.
-          </p>
-          <Checks checks={draft.compatibility} />
+          {draft.compatibility.every((check) => check.passed) ? (
+            <details>
+              <summary>{compatibilitySummary(draft.compatibility)}</summary>
+              <div className="mt-2">
+                <Checks checks={draft.compatibility} />
+              </div>
+            </details>
+          ) : (
+            <>
+              <p className="max-w-prose text-sm text-muted">
+                {compatibilitySummary(draft.compatibility)} Compatibility only.
+                Whether it is any use is what evaluation tests.
+              </p>
+              <Checks checks={draft.compatibility} />
+            </>
+          )}
         </div>
       )}
+      <EngineeringNotes>
+        <p>
+          A draft is a solution definition: selected company resources, curated
+          instructions and a handoff. Compatibility asks whether it can run.
+          Evaluation asks whether it meets the business examples.
+        </p>
+        <p>
+          Inspired by Power Platform solutions and environment-specific
+          connections. The definition names a lookup operation; each environment
+          supplies its own connection. This is a local demonstration, not a
+          Microsoft product.
+        </p>
+        <p>
+          Instructions revision {view.instructions.revision}. Task prompt
+          revision {view.prompt.revision}.
+          {workflow ? ` Workflow revision ${workflow.revision}.` : ''}
+        </p>
+        {draft && (
+          <>
+            <p>Saved definition fingerprint: {draft.fingerprint || 'none'}.</p>
+            <ul className="list-disc pl-5">
+              {draft.compatibility.map((check) => (
+                <li key={check.stage + check.label}>
+                  {check.stage}: {check.detail}
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </EngineeringNotes>
     </section>
   )
 }

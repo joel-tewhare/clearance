@@ -8,6 +8,7 @@ import type {
   SupplementarySource,
 } from '../../models/clearance.ts'
 import { wasRefused } from '../apis/clearance.ts'
+import { operationalChecks } from '../presentation.ts'
 
 export const handoffLabel: Record<Handoff, string> = {
   'research-task': 'Research task',
@@ -100,7 +101,7 @@ export function OutOfDate() {
 export function Checks({ checks }: { checks: CheckResult[] }) {
   return (
     <ul className="space-y-2 text-sm">
-      {checks.map((check) => (
+      {operationalChecks(checks).map((check) => (
         <li key={check.stage + check.label}>
           <span
             className={`font-semibold ${check.passed ? 'text-confirmed' : 'text-conflict'}`}
@@ -111,6 +112,16 @@ export function Checks({ checks }: { checks: CheckResult[] }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+/** Optional reviewer layer. Closed by default so it does not lead the task. */
+export function EngineeringNotes({ children }: { children: ReactNode }) {
+  return (
+    <details className="text-sm text-muted">
+      <summary>Engineering notes</summary>
+      <div className="mt-2 max-w-prose space-y-2">{children}</div>
+    </details>
   )
 }
 
@@ -131,7 +142,14 @@ export function Sources({
         <span key={ref}>
           {index > 0 && ', '}
           {scope ? (
-            <a className="underline" href={`#${scope}-${ref}`}>
+            <a
+              className="underline"
+              href={`#${scope}-${ref}`}
+              onClick={() => {
+                const panel = document.getElementById(scope)
+                if (panel instanceof HTMLDetailsElement) panel.open = true
+              }}
+            >
               {ref}
             </a>
           ) : (
@@ -233,7 +251,10 @@ export function HandoffPreview({
       </div>
       <div>
         <dt className="text-sm text-muted">Directory lookup</dt>
-        <dd>{content.lookup.detail}</dd>
+        <dd>
+          <Simulated>external service</Simulated>
+          <span className="mt-1 block">{content.lookup.detail}</span>
+        </dd>
       </div>
       <div>
         <dt className="text-sm text-muted">Still unanswered</dt>

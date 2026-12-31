@@ -1,6 +1,6 @@
 import type { Role } from '../../models/clearance.ts'
 import { useSession, useTakeRole } from '../hooks/useSession.ts'
-import { ChangeProblem } from './ui.tsx'
+import { ChangeProblem, EngineeringNotes } from './ui.tsx'
 
 const entrances: {
   role: Role
@@ -82,6 +82,20 @@ export default function Entrance() {
             )
           })}
       </div>
+      <EngineeringNotes>
+        <p>
+          Clearance is a local demonstration inspired by Microsoft Power
+          Platform: compose a solution from company resources, evaluate it,
+          publish a version, and deploy it to a separate operational
+          environment. No Microsoft product is included, and no product parity
+          is claimed.
+        </p>
+        <p>
+          The employee path shows a case record, evidence-linked findings and a
+          confirmed handoff. The developer path shows configuration, evaluation
+          and release. Both use the same runtime.
+        </p>
+      </EngineeringNotes>
     </>
   )
 }
