@@ -57,10 +57,10 @@ export default function Workbench() {
   return (
     <>
       <h1>Agent workbench</h1>
-      <section className="panel max-w-prose space-y-2" aria-labelledby="need">
+      <section className="panel space-y-2" aria-labelledby="need">
         <p className="text-sm text-muted">Request from {data.need.requester}</p>
         <h2 id="need">{data.need.title}</h2>
-        <p>{data.need.detail}</p>
+        <p className="max-w-prose">{data.need.detail}</p>
       </section>
       <Compose
         view={data}
@@ -105,7 +105,7 @@ function Choice<T extends string>({
         {options.map((option) => (
           <label
             key={option.id}
-            className="flex gap-3 rounded border border-line p-3 has-[:checked]:border-development has-[:checked]:ring-1 has-[:checked]:ring-development"
+            className="choice has-[:checked]:border-development has-[:checked]:ring-1 has-[:checked]:ring-development"
           >
             <input
               type="radio"
@@ -311,7 +311,7 @@ function Compose({
           )}
         </div>
       )}
-      <EngineeringNotes>
+      <EngineeringNotes label="Engineering notes for this draft">
         <p>
           A draft is a solution definition: selected company resources, curated
           instructions and a handoff. Compatibility asks whether it can run.

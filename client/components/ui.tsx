@@ -63,7 +63,7 @@ export function Problem({ title, detail }: { title: string; detail: string }) {
       ref={ref}
       tabIndex={-1}
       role="alert"
-      className="rounded-md border-2 border-conflict bg-white p-4"
+      className="rounded-lg border-2 border-conflict bg-surface p-4"
     >
       <p className="font-semibold text-conflict">{title}</p>
       <p className="mt-1">{detail}</p>
@@ -116,10 +116,16 @@ export function Checks({ checks }: { checks: CheckResult[] }) {
 }
 
 /** Optional reviewer layer. Closed by default so it does not lead the task. */
-export function EngineeringNotes({ children }: { children: ReactNode }) {
+export function EngineeringNotes({
+  label = 'Engineering notes',
+  children,
+}: {
+  label?: string
+  children: ReactNode
+}) {
   return (
-    <details className="text-sm text-muted">
-      <summary>Engineering notes</summary>
+    <details className="notes">
+      <summary className="font-medium text-ink">{label}</summary>
       <div className="mt-2 max-w-prose space-y-2">{children}</div>
     </details>
   )
@@ -143,7 +149,7 @@ export function Sources({
           {index > 0 && ', '}
           {scope ? (
             <a
-              className="underline"
+              className="link"
               href={`#${scope}-${ref}`}
               onClick={() => {
                 const panel = document.getElementById(scope)

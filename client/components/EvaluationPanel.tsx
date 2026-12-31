@@ -158,39 +158,31 @@ function Result({ result }: { result: ExampleResult }) {
         </summary>
         <div className="mt-3 space-y-4">
           <p className="max-w-prose">{result.expectation}</p>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[32rem] text-left text-sm">
-              <thead>
-                <tr className="border-b border-line">
-                  <th className="py-1 pr-3">Compared</th>
-                  <th className="py-1 pr-3">Expected</th>
-                  <th className="py-1 pr-3">Observed</th>
-                  <th className="py-1">Result</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.comparisons.map((item) => (
-                  <tr
-                    key={item.label}
-                    className="border-b border-line align-top"
+          <table className="comparison">
+            <thead>
+              <tr>
+                <th>Compared</th>
+                <th>Expected</th>
+                <th>Observed</th>
+                <th>Result</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.comparisons.map((item) => (
+                <tr key={item.label}>
+                  <td data-label="Compared">{item.label}</td>
+                  <td data-label="Expected">{comparisonText(item.expected)}</td>
+                  <td data-label="Observed">{comparisonText(item.observed)}</td>
+                  <td
+                    data-label="Result"
+                    className={`font-medium ${item.passed ? 'text-confirmed' : 'text-conflict'}`}
                   >
-                    <td className="py-1 pr-3">{item.label}</td>
-                    <td className="py-1 pr-3">
-                      {comparisonText(item.expected)}
-                    </td>
-                    <td className="py-1 pr-3">
-                      {comparisonText(item.observed)}
-                    </td>
-                    <td
-                      className={`py-1 font-medium ${item.passed ? 'text-confirmed' : 'text-conflict'}`}
-                    >
-                      {item.passed ? 'Met' : 'Not met'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    {item.passed ? 'Met' : 'Not met'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
           <p>
             <span className="font-medium">What happened:</span> {trace.message}
           </p>
@@ -218,7 +210,7 @@ function Result({ result }: { result: ExampleResult }) {
               </div>
             </details>
           )}
-          <EngineeringNotes>
+          <EngineeringNotes label="Engineering notes for this example">
             <p>
               Evaluation runs the same runtime used on employee cases, against
               Development examples only. A structurally valid brief can still

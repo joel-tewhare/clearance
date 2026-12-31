@@ -29,21 +29,18 @@ export default function Layout() {
   return (
     <>
       <header className={`${band} text-white`}>
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <Link to="/" className="font-semibold focus-visible:outline-white">
-            Clearance Music Services
-          </Link>
-          {persona && (
-            <>
-              <p className="text-sm">
-                <span className="font-semibold capitalize">
-                  {persona.environment}
-                </span>{' '}
-                environment, as {persona.name}, {persona.title.toLowerCase()}
-              </p>
-              <nav className="flex flex-wrap gap-4 text-sm sm:ml-auto">
+        <div className="mx-auto max-w-6xl px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <Link
+              to="/"
+              className="font-semibold tracking-tight focus-visible:outline-white"
+            >
+              Clearance Music Services
+            </Link>
+            {persona && (
+              <nav className="flex flex-wrap items-center gap-1">
                 <Link
-                  className="underline focus-visible:outline-white"
+                  className="nav-link focus-visible:outline-white"
                   to={homeFor[persona.role]}
                 >
                   {persona.role === 'developer' ? 'Workbench' : 'Cases'}
@@ -51,15 +48,23 @@ export default function Layout() {
                 {other && (
                   <button
                     type="button"
-                    className="underline focus-visible:outline-white"
+                    className="nav-link focus-visible:outline-white"
                     disabled={takeRole.isPending}
                     onClick={() => takeRole.mutate(other.id)}
                   >
-                    Switch to {other.name}, {other.title.toLowerCase()}
+                    Switch to {other.name}
                   </button>
                 )}
               </nav>
-            </>
+            )}
+          </div>
+          {persona && (
+            <p className="mt-1 text-sm text-white/90">
+              <span className="font-semibold capitalize">
+                {persona.environment}
+              </span>{' '}
+              environment, as {persona.name}, {persona.title.toLowerCase()}
+            </p>
           )}
         </div>
       </header>
@@ -93,7 +98,7 @@ export default function Layout() {
       <dialog
         ref={dialog}
         aria-labelledby="reset-title"
-        className="max-w-md rounded-md p-6 backdrop:bg-ink/60"
+        className="max-w-md rounded-lg p-6 backdrop:bg-ink/60"
       >
         <h2 id="reset-title">Reset the demonstration?</h2>
         <p className="mt-2">

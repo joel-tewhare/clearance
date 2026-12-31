@@ -160,7 +160,7 @@ function OpenCase({
                 confirmed by {item.createdBy} on {formatTime(item.createdAt)}
               </p>
               <details>
-                <summary className="text-sm underline">Read it</summary>
+                <summary className="link text-sm">Read it</summary>
                 <div className="mt-3">
                   <HandoffPreview content={item.content} kind={item.kind} />
                   <button
@@ -202,7 +202,7 @@ function OpenCase({
   return (
     <>
       <div>
-        <Link className="text-sm underline" to="/cases">
+        <Link className="link text-sm" to="/cases">
           All enquiries
         </Link>
         <h1 className="mt-2">
@@ -254,7 +254,7 @@ function OpenCase({
             {file.agents.map((item) => (
               <label
                 key={item.id}
-                className="flex gap-3 rounded border border-line p-3 has-[:checked]:border-production has-[:checked]:ring-1 has-[:checked]:ring-production"
+                className="choice has-[:checked]:border-production has-[:checked]:ring-1 has-[:checked]:ring-production"
               >
                 <input
                   type="radio"
@@ -310,7 +310,7 @@ function OpenCase({
 
       {!savedFirst && savedAndHistory}
 
-      <EngineeringNotes>
+      <EngineeringNotes label="Engineering notes for this case">
         <p>
           The case file is the operational record. An investigation can propose
           work. Only a confirmed save changes the case. Permission is never

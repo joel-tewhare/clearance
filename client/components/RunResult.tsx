@@ -262,7 +262,7 @@ export default function RunResult({
         </div>
       </div>
 
-      <EngineeringNotes>
+      <EngineeringNotes label="Engineering notes for this investigation">
         <p>
           This investigation used the installed agent definition. Recording and
           composition stay separate. A directory result is a lead, not confirmed

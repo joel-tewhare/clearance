@@ -34,7 +34,7 @@ export default function Entrance() {
   return (
     <>
       <div className="max-w-prose space-y-3 py-4">
-        <h1 className="text-3xl">
+        <h1 className="text-[1.85rem] sm:text-[2rem]">
           “Can we sample this?” is two questions, and the records rarely answer
           both.
         </h1>
@@ -82,7 +82,7 @@ export default function Entrance() {
             )
           })}
       </div>
-      <EngineeringNotes>
+      <EngineeringNotes label="Engineering notes for this demonstration">
         <p>
           Clearance is a local demonstration inspired by Microsoft Power
           Platform: compose a solution from company resources, evaluate it,

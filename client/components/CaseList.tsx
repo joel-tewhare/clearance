@@ -23,7 +23,7 @@ export default function CaseList() {
               key={item.id}
               className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-4"
             >
-              <Link className="font-medium underline" to={`/cases/${item.id}`}>
+              <Link className="link" to={`/cases/${item.id}`}>
                 {item.title} by {item.artist}
               </Link>
               <span className="text-sm text-muted">

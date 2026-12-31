@@ -4,13 +4,15 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: '#1b2230',
-        muted: '#566072',
-        page: '#eef1f4',
-        line: '#cfd6de',
+        ink: '#172033',
+        muted: '#4f5b6b',
+        page: '#f4f6f8',
+        surface: '#ffffff',
+        line: '#d5dce4',
+        inset: '#eef2f6',
         // Environment colours carry meaning: they mark where work happens.
-        development: '#4a3c9c',
-        production: '#0b6350',
+        development: '#3d348b',
+        production: '#0f5c4c',
         confirmed: '#17663a',
         unresolved: '#8a4f00',
         conflict: '#a12626',

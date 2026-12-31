@@ -208,7 +208,7 @@ export default function ReleasePanel({
         </div>
       )}
 
-      <EngineeringNotes>
+      <EngineeringNotes label="Engineering notes for release">
         <p>
           Publishing fixes a Development version. Deployment installs that
           version in Production. Employees see no change until deployment
