@@ -130,6 +130,26 @@ describe('persistence and reset', () => {
     )
   })
 
+  it('upgrades a store made before demonstrations were identified', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'clearance-'))
+    const file = join(folder, 'store.sqlite3')
+    const before = await openStore(file)
+    const developer = await asDeveloper(before)
+    await developer.put('/api/v1/workbench/draft').send(draft).expect(200)
+    await before.schema.dropTable('demonstration')
+    await before('knex_migrations')
+      .where('name', 'like', '%demonstration%')
+      .del()
+    await before.destroy()
+
+    const after = await openStore(file)
+    expect(await countOf(after, 'drafts')).toBe(1)
+    const visitor = await asDeveloper(after)
+    await visitor.post('/api/v1/workbench/evaluations').expect(200)
+    await after.destroy()
+    rmSync(folder, { recursive: true })
+  })
+
   it('keeps work and the session across a restart', async () => {
     const folder = mkdtempSync(join(tmpdir(), 'clearance-'))
     const file = join(folder, 'store.sqlite3')

@@ -6,7 +6,7 @@ import {
   useSession,
   useTakeRole,
 } from '../hooks/useSession.ts'
-import { Problem } from './ui.tsx'
+import { ChangeProblem, Problem } from './ui.tsx'
 
 export default function Layout() {
   const { data: session, error } = useSession()
@@ -22,7 +22,7 @@ export default function Layout() {
       : persona?.environment === 'production'
         ? 'bg-production'
         : 'bg-ink'
-  const problem = error ?? takeRole.error ?? reset.error
+  const changeError = takeRole.error ?? reset.error
 
   return (
     <>
@@ -63,8 +63,12 @@ export default function Layout() {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
-        {problem && (
-          <Problem title="That did not work" detail={problem.message} />
+        {error ? (
+          <Problem title="That did not work" detail={error.message} />
+        ) : (
+          changeError && (
+            <ChangeProblem error={changeError} refused="That did not work" />
+          )
         )}
         <Outlet />
       </main>

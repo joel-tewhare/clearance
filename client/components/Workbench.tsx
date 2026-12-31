@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type {
   CuratedText,
@@ -9,7 +9,7 @@ import type {
 import * as api from '../apis/clearance.ts'
 import EvaluationPanel from './EvaluationPanel.tsx'
 import ReleasePanel from './ReleasePanel.tsx'
-import { Checks, Problem } from './ui.tsx'
+import { ChangeProblem, Checks, OutOfDate, Problem } from './ui.tsx'
 
 export default function Workbench() {
   const queryClient = useQueryClient()
@@ -19,8 +19,20 @@ export default function Workbench() {
   })
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: ['workbench'] })
+  // The latest change attempted on this page. An unknown outcome stays on
+  // screen until the saved state shows it, or a later attempt replaces it.
+  const attempts = useRef(0)
+  const [latest, setLatest] = useState(0)
+  const attempt: Attempt = {
+    latest,
+    begin: () => {
+      attempts.current += 1
+      setLatest(attempts.current)
+      return attempts.current
+    },
+  }
 
-  if (error)
+  if (error && (!data || api.wasRefused(error)))
     return (
       <Problem title="The workbench is unavailable" detail={error.message} />
     )
@@ -28,15 +40,26 @@ export default function Workbench() {
 
   return (
     <>
+      {error && <OutOfDate />}
       <h1>Agent workbench</h1>
       <section className="panel max-w-prose space-y-2" aria-labelledby="need">
         <p className="text-sm text-muted">Request from {data.need.requester}</p>
         <h2 id="need">{data.need.title}</h2>
         <p>{data.need.detail}</p>
       </section>
-      <Compose view={data} onSaved={refresh} />
-      <EvaluationPanel view={data} onEvaluated={refresh} />
-      <ReleasePanel view={data} onChanged={refresh} />
+      <Compose
+        view={data}
+        current={!error}
+        attempt={attempt}
+        onSaved={refresh}
+      />
+      <EvaluationPanel view={data} attempt={attempt} onEvaluated={refresh} />
+      <ReleasePanel
+        view={data}
+        current={!error}
+        attempt={attempt}
+        onChanged={refresh}
+      />
     </>
   )
 }
@@ -96,18 +119,54 @@ function Curated({ label, text }: { label: string; text: CuratedText }) {
   )
 }
 
+/** Shared by every change on the workbench, so a later one supersedes. */
+export interface Attempt {
+  latest: number
+  begin: () => number
+}
+
+/**
+ * A failed change stays reported until a later attempt replaces it, unless
+ * its outcome was unknown and the saved state now shows that it happened.
+ */
+export const stillUnknown = (
+  change: { error: Error | null },
+  attempt: Attempt,
+  mine: number,
+  happened: boolean,
+) =>
+  change.error !== null &&
+  mine === attempt.latest &&
+  !(happened && !api.wasRefused(change.error))
+
 function Compose({
   view,
+  current,
+  attempt,
   onSaved,
 }: {
   view: WorkbenchView
+  /** False while the workbench could not be read again. */
+  current: boolean
+  attempt: Attempt
   onSaved: () => Promise<unknown>
 }) {
   const { draft } = view
   const [name, setName] = useState(draft?.name ?? '')
   const [source, setSource] = useState(draft?.supplementarySource ?? null)
   const [handoff, setHandoff] = useState(draft?.handoff ?? null)
-  const save = useMutation({ mutationFn: api.saveDraft, onSuccess: onSaved })
+  const [mine, setMine] = useState(0)
+  const save = useMutation({
+    mutationFn: api.saveDraft,
+    onMutate: () => setMine(attempt.begin()),
+    onSettled: onSaved,
+  })
+  const saved = save.variables
+  const happened =
+    !!saved &&
+    draft?.name === saved.name &&
+    draft.supplementarySource === saved.supplementarySource &&
+    draft.handoff === saved.handoff
 
   const unsaved =
     !draft ||
@@ -171,16 +230,18 @@ function Compose({
             Save draft
           </button>
           <p role="status" className="text-sm">
-            {unsaved
-              ? draft
-                ? 'You have unsaved changes. Evaluation uses the saved draft.'
-                : 'Nothing saved yet.'
-              : 'Draft saved. Employees cannot see it.'}
+            {!current
+              ? ''
+              : unsaved
+                ? draft
+                  ? 'You have unsaved changes. Evaluation uses the saved draft.'
+                  : 'Nothing saved yet.'
+                : 'Draft saved. Employees cannot see it.'}
           </p>
         </div>
       </form>
-      {save.error && (
-        <Problem title="The draft was not saved" detail={save.error.message} />
+      {stillUnknown(save, attempt, mine, happened) && save.error && (
+        <ChangeProblem error={save.error} refused="The draft was not saved" />
       )}
       <div className="space-y-3 border-t border-line pt-4">
         <h3>Instructions the agent will follow</h3>

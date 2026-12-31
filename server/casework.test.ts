@@ -1,8 +1,9 @@
 // @vitest-environment node
 import type { Knex } from 'knex'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Persona, RunView } from '../models/clearance.ts'
+import type { RunView } from '../models/clearance.ts'
 import { investigate } from './platform/casework.ts'
+import type { Actor } from './platform/demonstration.ts'
 import { simulatedInference } from './platform/inference.ts'
 import { asDeveloper, asEmployee, countOf, openStore } from './test-support.ts'
 
@@ -134,12 +135,14 @@ describe('investigating with the company agent', () => {
 
 describe('untrusted responses in Production', () => {
   const askWith = async (change: (response: never) => object | string) => {
-    const persona: Persona = await db('personas')
-      .where({ role: 'employee' })
-      .first()
+    const actor: Actor = {
+      ...(await db('personas').where({ role: 'employee' }).first()),
+      demonstrationId: (await db('demonstration').first()).id,
+      sessionId: (await db('sessions').first()).id,
+    }
     return investigate(
       db,
-      persona,
+      actor,
       'CASE-1042',
       { installationId: 'company-default', enquiry: midnight },
       async (task) => {
@@ -278,15 +281,6 @@ describe('confirming', () => {
     await settle(run).expect(500)
     expect(await countOf(db, 'handoffs')).toBe(0)
     expect(await db('proposals').first()).toMatchObject({ status: 'pending' })
-  })
-
-  it('does not open a second task for the same question', async () => {
-    const first = await ask()
-    const second = await ask()
-    await settle(first).expect(200)
-    await settle(second).expect(409)
-    expect((await ask()).code).toBe('already_open')
-    expect(await countOf(db, 'handoffs')).toBe(1)
   })
 
   it('saves nothing after a decline', async () => {

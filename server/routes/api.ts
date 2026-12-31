@@ -1,12 +1,12 @@
 import { NextFunction, Request, Response, Router } from 'express'
 import type { Knex } from 'knex'
-import type { Persona } from '../../models/clearance.ts'
 import { resetDemonstration } from '../db/baseline.ts'
 import {
   confirmProposal,
   declineProposal,
   investigate,
 } from '../platform/casework.ts'
+import type { Actor } from '../platform/demonstration.ts'
 import { saveDraft } from '../platform/draft.ts'
 import { evaluateDraft, evaluationDetail } from '../platform/evaluation.ts'
 import { Refusal } from '../platform/refusal.ts'
@@ -16,7 +16,7 @@ import {
   workbenchView,
 } from '../platform/release.ts'
 import {
-  activePersona,
+  activeActor,
   clearSession,
   requireRole,
   sessionView,
@@ -24,17 +24,13 @@ import {
 } from '../platform/session.ts'
 import { listCases, viewCase } from '../platform/views.ts'
 
-type Handler = (
-  req: Request,
-  res: Response,
-  persona: Persona,
-) => Promise<unknown>
+type Handler = (req: Request, res: Response, actor: Actor) => Promise<unknown>
 
 const respond =
   (handler: Handler) =>
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      res.json((await handler(req, res, res.locals.persona)) ?? null)
+      res.json((await handler(req, res, res.locals.actor)) ?? null)
     } catch (error) {
       next(error)
     }
@@ -45,7 +41,9 @@ export default function api(db: Knex) {
 
   router.get(
     '/session',
-    respond(async (req) => sessionView(db, await activePersona(db, req))),
+    respond(async (req) =>
+      sessionView(db, (await activeActor(db, req))?.id ?? null),
+    ),
   )
   router.post(
     '/session',
@@ -70,7 +68,7 @@ export default function api(db: Knex) {
   workbench.use(requireRole(db, 'developer'))
   workbench.put(
     '/draft',
-    respond((req) => saveDraft(db, req.body)),
+    respond((req, _res, actor) => saveDraft(db, actor, req.body)),
   )
   workbench.get(
     '/',
@@ -78,7 +76,7 @@ export default function api(db: Knex) {
   )
   workbench.post(
     '/evaluations',
-    respond((_req, _res, persona) => evaluateDraft(db, persona)),
+    respond((_req, _res, actor) => evaluateDraft(db, actor)),
   )
   workbench.get(
     '/evaluations/:id',
@@ -86,11 +84,11 @@ export default function api(db: Knex) {
   )
   workbench.post(
     '/versions',
-    respond((_req, _res, persona) => publishDraft(db, persona)),
+    respond((_req, _res, actor) => publishDraft(db, actor)),
   )
   workbench.post(
     '/deployments',
-    respond((req, _res, persona) => deployVersion(db, persona, req.body)),
+    respond((req, _res, actor) => deployVersion(db, actor, req.body)),
   )
   router.use('/workbench', workbench)
 
@@ -98,18 +96,18 @@ export default function api(db: Knex) {
   cases.use(requireRole(db, 'employee'))
   cases.get(
     '/',
-    respond((_req, _res, persona) => listCases(db, persona.environment)),
+    respond((_req, _res, actor) => listCases(db, actor.environment)),
   )
   cases.get(
     '/:id',
-    respond((req, _res, persona) =>
-      viewCase(db, persona.environment, req.params.id),
+    respond((req, _res, actor) =>
+      viewCase(db, actor.environment, req.params.id),
     ),
   )
   cases.post(
     '/:id/runs',
-    respond((req, _res, persona) =>
-      investigate(db, persona, req.params.id, req.body),
+    respond((req, _res, actor) =>
+      investigate(db, actor, req.params.id, req.body),
     ),
   )
   router.use('/cases', cases)
@@ -118,15 +116,11 @@ export default function api(db: Knex) {
   proposals.use(requireRole(db, 'employee'))
   proposals.post(
     '/:id/confirm',
-    respond((req, _res, persona) =>
-      confirmProposal(db, persona, req.params.id),
-    ),
+    respond((req, _res, actor) => confirmProposal(db, actor, req.params.id)),
   )
   proposals.post(
     '/:id/decline',
-    respond((req, _res, persona) =>
-      declineProposal(db, persona, req.params.id),
-    ),
+    respond((req, _res, actor) => declineProposal(db, actor, req.params.id)),
   )
   router.use('/proposals', proposals)
 

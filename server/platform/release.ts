@@ -4,7 +4,6 @@ import type {
   CheckResult,
   DeploymentView,
   DraftView,
-  Persona,
   VersionView,
   WorkbenchView,
 } from '../../models/clearance.ts'
@@ -14,7 +13,9 @@ import {
   fingerprintOf,
   loadDefinition,
 } from './definitions.ts'
-import { CurrentDraft, currentDraft } from './draft.ts'
+import { Actor, inDemonstration, RESET } from './demonstration.ts'
+import { requirementsNow } from './evaluation.ts'
+import { CurrentDraft, currentDraft, usableDraft } from './draft.ts'
 import { recordEvent } from './events.ts'
 import { Refusal } from './refusal.ts'
 import {
@@ -27,18 +28,35 @@ import {
 
 const target = 'production'
 
+interface DeploymentInput {
+  versionId?: unknown
+  rehearsal?: unknown
+}
+
 /** Only the latest evaluation of this exact definition can qualify it. */
 async function releaseState(
   db: Knex,
   draft: CurrentDraft,
 ): Promise<DraftView['release'] & { evaluationId: string | null }> {
   const { fingerprint, definition } = draft
+  if (!definition || !fingerprint)
+    return {
+      eligible: false,
+      reason: draft.unresolved ?? 'This draft cannot be resolved.',
+      publishedVersion: null,
+      evaluationId: null,
+    }
   const published = await db('versions').where({ fingerprint }).first()
   const evaluation = await db('evaluations')
     .where({ fingerprint })
     .orderByRaw('rowid desc')
     .first()
-  const required = Number((await db('examples').count({ n: '*' }).first())?.n)
+  const examples: string[] = await db('examples').pluck('id')
+  const met: string[] = await db('evaluation_results')
+    .where({ evaluation_id: evaluation?.id ?? '', passed: true })
+    .pluck('example_id')
+  const required = examples.length
+  const passed = examples.filter((id) => met.includes(id)).length
   const readiness = await checkReadiness(db, definition, 'development')
   const no = (reason: string) => ({
     eligible: false,
@@ -55,9 +73,13 @@ async function releaseState(
     return no(
       'This exact draft has not been evaluated. Results for an earlier definition do not count.',
     )
-  if (evaluation.passed !== evaluation.total || evaluation.total !== required)
+  if (evaluation.requirements !== (await requirementsNow(db)))
     return no(
-      `The latest evaluation passed ${evaluation.passed} of ${required} required examples. All must pass.`,
+      'The required examples have changed since this draft was evaluated. Evaluate it again.',
+    )
+  if (passed !== required)
+    return no(
+      `The latest evaluation passed ${passed} of ${required} required examples. All must pass.`,
     )
   const blocked = readiness.find((check) => !check.passed)
   if (blocked) return no(blocked.detail)
@@ -69,10 +91,29 @@ async function releaseState(
   }
 }
 
+/**
+ * The draft's fingerprint or, when a resource it needs is no longer offered,
+ * the fingerprint its latest evaluation recorded for the same choices, so that
+ * earlier results are still shown as describing this draft.
+ */
+async function draftFingerprint(db: Knex, draft: CurrentDraft | null) {
+  if (!draft || draft.fingerprint) return draft?.fingerprint ?? null
+  const rows = await db('evaluations').orderByRaw('rowid desc')
+  const same = rows.find((row) => {
+    const { name, supplementarySource, handoff } = JSON.parse(row.definition)
+    return (
+      name === draft.choices.name &&
+      supplementarySource === draft.choices.supplementarySource &&
+      handoff === draft.choices.handoff
+    )
+  })
+  return same?.fingerprint ?? null
+}
+
 export async function workbenchView(db: Knex): Promise<WorkbenchView> {
   const draft = await currentDraft(db)
   let view: DraftView | null = null
-  if (draft) {
+  if (draft?.definition && draft.fingerprint) {
     const { eligible, reason, publishedVersion } = await releaseState(db, draft)
     view = {
       ...draft.choices,
@@ -80,25 +121,72 @@ export async function workbenchView(db: Knex): Promise<WorkbenchView> {
       compatibility: await checkReadiness(db, draft.definition, 'development'),
       release: { eligible, reason, publishedVersion },
     }
+  } else if (draft) {
+    const reason = draft.unresolved ?? 'This draft cannot be resolved.'
+    view = {
+      ...draft.choices,
+      fingerprint: '',
+      compatibility: [
+        {
+          stage: 'resources',
+          label: 'Company resources',
+          passed: false,
+          detail: reason,
+        },
+      ],
+      release: { eligible: false, reason, publishedVersion: null },
+    }
   }
   return {
     ...(await companyResources(db)),
     draft: view,
-    evaluations: await evaluationSummaries(db, draft?.fingerprint ?? null),
+    evaluations: await evaluationSummaries(
+      db,
+      await draftFingerprint(db, draft),
+      await requirementsNow(db),
+    ),
     versions: await publishedVersions(db),
     installations: await installationsIn(db, target),
     deployments: await deploymentRecord(db),
   }
 }
 
-export async function publishDraft(
+/**
+ * Keeps a record that a release was refused. It is written separately because
+ * the refusal has already undone the attempt.
+ */
+async function recordingRefusal<T>(
   db: Knex,
-  persona: Persona,
-): Promise<VersionView> {
+  actor: Actor,
+  attempt: 'publish' | 'deploy',
+  work: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    if (error instanceof Refusal && error.code !== RESET)
+      await inDemonstration(db, actor, (trx) =>
+        recordEvent(trx, {
+          environment: actor.environment,
+          personaId: actor.id,
+          kind: 'release_refused',
+          summary: `${actor.name} could not ${attempt}: ${error.message}`,
+        }),
+      )
+    throw error
+  }
+}
+
+export const publishDraft = (db: Knex, actor: Actor) =>
+  recordingRefusal(db, actor, 'publish', () => publish(db, actor))
+
+export const deployVersion = (db: Knex, actor: Actor, input: DeploymentInput) =>
+  recordingRefusal(db, actor, 'deploy', () => deploy(db, actor, input))
+
+async function publish(db: Knex, actor: Actor): Promise<VersionView> {
   const id = randomUUID()
-  await db.transaction(async (trx) => {
-    const draft = await currentDraft(trx)
-    if (!draft) throw new Refusal(409, 'no_draft', 'There is no saved draft.')
+  await inDemonstration(db, actor, async (trx) => {
+    const draft = await usableDraft(trx)
     const state = await releaseState(trx, draft)
     if (!state.eligible) throw new Refusal(409, 'not_eligible', state.reason)
     const last = await trx('versions').max({ number: 'number' }).first()
@@ -112,8 +200,8 @@ export async function publishDraft(
       published_at: new Date().toISOString(),
     })
     await recordEvent(trx, {
-      environment: persona.environment,
-      personaId: persona.id,
+      environment: actor.environment,
+      personaId: actor.id,
       kind: 'published',
       summary: `${draft.choices.name} published as v${number}`,
     })
@@ -137,10 +225,10 @@ async function isIntact(
   }
 }
 
-export async function deployVersion(
+async function deploy(
   db: Knex,
-  persona: Persona,
-  input: { versionId?: unknown; rehearsal?: unknown },
+  actor: Actor,
+  input: DeploymentInput,
 ): Promise<DeploymentView> {
   if (
     typeof input.versionId !== 'string' ||
@@ -157,12 +245,16 @@ export async function deployVersion(
     )
 
   const definition: AgentDefinition = JSON.parse(version.definition)
-  const evaluation = await db('evaluations')
-    .where({ id: version.evaluation_id, fingerprint: version.fingerprint })
-    .first()
   const intact = await isIntact(db, version)
-  const qualified =
-    evaluation !== undefined && evaluation.passed === evaluation.total
+  // The evaluation that qualified publication, or a later one of the same
+  // definition, must have passed the requirements in force now.
+  const latest = await db('evaluations')
+    .where({ fingerprint: version.fingerprint })
+    .orderByRaw('rowid desc')
+    .first()
+  const requirements = await requirementsNow(db)
+  const qualified = latest !== undefined && latest.passed === latest.total
+  const applicable = qualified && latest.requirements === requirements
   const checks: CheckResult[] = [
     {
       stage: 'version',
@@ -175,16 +267,18 @@ export async function deployVersion(
     {
       stage: 'evaluation',
       label: 'Evaluation',
-      passed: qualified,
-      detail: qualified
-        ? `All ${evaluation.total} examples passed for this exact definition.`
-        : 'There is no passing evaluation for this exact definition.',
+      passed: applicable,
+      detail: applicable
+        ? `All ${latest.total} examples passed for this exact definition.`
+        : qualified
+          ? 'The required examples have changed since this version was evaluated. Evaluate the definition again.'
+          : 'There is no passing evaluation for this exact definition.',
     },
     {
       stage: 'authority',
       label: 'Release authority',
-      passed: persona.role === 'developer',
-      detail: `${persona.name} is acting as ${persona.title.toLowerCase()}, who may deploy checked versions.`,
+      passed: actor.role === 'developer',
+      detail: `${actor.name} is acting as ${actor.title.toLowerCase()}, who may deploy checked versions.`,
     },
     // A rehearsal can only withhold the connection. It cannot supply one.
     ...(await checkReadiness(db, definition, target, {
@@ -209,18 +303,40 @@ export async function deployVersion(
       created_at: new Date().toISOString(),
     })
     await recordEvent(trx, {
-      environment: persona.environment,
-      personaId: persona.id,
+      environment: actor.environment,
+      personaId: actor.id,
       kind: `deployment_${outcome}`,
       summary: `${definition.name} v${version.number}: ${outcome}`,
     })
   }
 
   if (checks.some((check) => !check.passed)) {
-    await db.transaction((trx) => record(trx, 'blocked', checks, null))
+    await inDemonstration(db, actor, (trx) =>
+      record(trx, 'blocked', checks, null),
+    )
   } else {
     try {
-      await db.transaction(async (trx) => {
+      await inDemonstration(db, actor, async (trx) => {
+        // Checked again as it installs, not only when the request arrived.
+        const since = [
+          ...((await isIntact(trx, version)) === intact ? [] : ['version']),
+          ...((await requirementsNow(trx)) === requirements
+            ? []
+            : ['evaluation']),
+          ...(await checkReadiness(trx, definition, target)).flatMap(
+            (check, at) =>
+              check.passed ===
+              checks.find((earlier) => earlier.stage === check.stage)?.passed
+                ? []
+                : [checks[3 + at]?.stage ?? check.stage],
+          ),
+        ]
+        if (since.length > 0)
+          throw new Refusal(
+            409,
+            'changed_during_deployment',
+            'Something this deployment depends on changed while it was being checked, so nothing was installed. Deploy again.',
+          )
         const slot = { environment: target, slot: 'visitor', active: true }
         const current = await trx('installations').where(slot).first()
         if (current?.version_id === version.id)
@@ -266,7 +382,7 @@ export async function deployVersion(
       if (error instanceof Refusal) throw error
       // eslint-disable-next-line no-console
       console.error('Installation rolled back:', (error as Error).message)
-      await db.transaction((trx) =>
+      await inDemonstration(db, actor, (trx) =>
         record(
           trx,
           'blocked',

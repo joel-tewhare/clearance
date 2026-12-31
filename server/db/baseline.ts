@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Knex } from 'knex'
 import type { Environment, FindingStatus } from '../../models/clearance.ts'
 import {
@@ -5,15 +6,22 @@ import {
   loadDefinition,
   resolveDefinition,
 } from '../platform/definitions.ts'
-import * as migration from './migrations/20261223000000_clearance.js'
+import * as clearance from './migrations/20261223000000_clearance.js'
+import * as demonstration from './migrations/20261231000000_demonstration.js'
+import * as requirements from './migrations/20261231120000_requirements.js'
 
 const now = () => new Date().toISOString()
 
 // Imported rather than read from disk so the bundled server can migrate too.
+const migrations: Record<string, Knex.Migration> = {
+  '20261223000000_clearance.js': clearance,
+  '20261231000000_demonstration.js': demonstration,
+  '20261231120000_requirements.js': requirements,
+}
 const migrationSource: Knex.MigrationSource<string> = {
-  getMigrations: async () => ['20261223000000_clearance.js'],
+  getMigrations: async () => Object.keys(migrations),
   getMigrationName: (name) => name,
-  getMigration: async () => migration,
+  getMigration: async (name) => migrations[name],
 }
 
 export async function prepareDatabase(db: Knex) {
@@ -22,10 +30,11 @@ export async function prepareDatabase(db: Knex) {
   if (!seeded) await db.transaction(seedBaseline)
 }
 
-/** Removes all demonstration work and restores the baseline, or does neither. */
+/** Ends this demonstration and begins another from the baseline, or does neither. */
 export async function resetDemonstration(db: Knex) {
   await db.transaction(async (trx) => {
-    for (const table of migration.tablesChildFirst) await trx(table).del()
+    await trx('demonstration').update({ id: randomUUID() })
+    for (const table of clearance.tablesChildFirst) await trx(table).del()
     await seedBaseline(trx)
   })
 }

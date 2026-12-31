@@ -1,15 +1,14 @@
 import { prepareDatabase } from './db/baseline.ts'
 import db from './db/connection.ts'
-import createServer from './server.ts'
+import { listenLocally } from './server.ts'
 
-const PORT = process.env.PORT || 3000
+const PORT = Number(process.env.PORT || 3000)
 
 async function start() {
   await prepareDatabase(db)
-  createServer(db).listen(PORT, () => {
-    // eslint-disable-next-line no-console
-    console.log('Server listening on port', PORT)
-  })
+  await listenLocally(db, PORT)
+  // eslint-disable-next-line no-console
+  console.log(`Server listening on http://localhost:${PORT}`)
 }
 
 start().catch((error) => {

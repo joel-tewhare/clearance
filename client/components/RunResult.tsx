@@ -1,12 +1,19 @@
+import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import type { Finding, RunOutcome, RunView } from '../../models/clearance.ts'
+import type {
+  Finding,
+  ProposalStatus,
+  RunOutcome,
+  RunView,
+  SavedHandoff,
+} from '../../models/clearance.ts'
 import * as api from '../apis/clearance.ts'
 import {
+  ChangeProblem,
   Checks,
   Evidence,
   HandoffPreview,
   handoffLabel,
-  Problem,
   Simulated,
   Sources,
   StatusTag,
@@ -42,23 +49,62 @@ function FindingCard({ finding, scope }: { finding: Finding; scope: string }) {
 
 export default function RunResult({
   run,
+  current,
   onSettled,
+  onReturned,
 }: {
   run: RunView
+  /** False while the case could not be read again. */
+  current: boolean
   onSettled: () => Promise<unknown>
+  onReturned: (run: RunView, saved?: SavedHandoff) => void
 }) {
-  const confirm = useMutation({ mutationFn: api.confirmProposal, onSettled })
-  const decline = useMutation({ mutationFn: api.declineProposal, onSettled })
+  // What the server said this proposal became, until the case shows it.
+  const [settled, setSettled] = useState<ProposalStatus | null>(null)
+  const confirm = useMutation({
+    mutationFn: api.confirmProposal,
+    onSuccess: (saved) => {
+      setSettled('confirmed')
+      onReturned(
+        {
+          ...run,
+          proposal: run.proposal && { ...run.proposal, status: 'confirmed' },
+        },
+        saved.handoff,
+      )
+    },
+    onSettled,
+  })
+  const decline = useMutation({
+    mutationFn: api.declineProposal,
+    onSuccess: () => {
+      setSettled('declined')
+      onReturned({
+        ...run,
+        proposal: run.proposal && { ...run.proposal, status: 'declined' },
+      })
+    },
+    onSettled,
+  })
   const scope = `evidence-${run.id}`
-  const proposal = run.proposal
+  const proposal =
+    run.proposal && settled && run.proposal.status === 'pending'
+      ? { ...run.proposal, status: settled }
+      : run.proposal
   const busy = confirm.isPending || decline.isPending
   const problem = confirm.error ?? decline.error
+  // Once the outcome is known, that replaces "we can't tell".
+  const nowKnown =
+    problem !== null &&
+    !api.wasRefused(problem) &&
+    proposal !== null &&
+    proposal.status !== 'pending'
 
   return (
     <section className="space-y-5" aria-labelledby="run-title">
       <div role="status">
         <h2 id="run-title">
-          {proposal && proposal.status !== 'pending'
+          {proposal && (proposal.status !== 'pending' || !current)
             ? 'Investigation result'
             : outcomeTitle[run.outcome]}
         </h2>
@@ -78,8 +124,15 @@ export default function RunResult({
 
       <div className="grid items-start gap-5 lg:grid-cols-[3fr_2fr]">
         <div className="space-y-5">
-          {problem && (
-            <Problem title="Nothing was saved" detail={problem.message} />
+          {problem && !nowKnown && (
+            <ChangeProblem
+              error={problem}
+              refused={
+                confirm.error
+                  ? 'Nothing was saved'
+                  : 'The proposal was not declined'
+              }
+            />
           )}
           {proposal && (
             <section className="panel space-y-4" aria-labelledby="proposal">
@@ -96,18 +149,29 @@ export default function RunResult({
                 kind={proposal.kind}
                 scope={scope}
               />
+              {proposal.status === 'pending' && !current && (
+                <p role="status" className="font-medium text-unresolved">
+                  Whether this was saved is not known until the case can be read
+                  again. Saving it again is safe: it can be saved only once.
+                </p>
+              )}
               {proposal.status === 'pending' && (
                 <>
-                  <p className="text-sm text-muted">
-                    Saving this records internal work on the case. It contacts
-                    no one and does not grant permission.
-                  </p>
+                  {current && (
+                    <p className="text-sm text-muted">
+                      Saving this records internal work on the case. It contacts
+                      no one and does not grant permission.
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-3">
                     <button
                       type="button"
                       className="btn btn-primary"
                       disabled={busy}
-                      onClick={() => confirm.mutate(proposal.id)}
+                      onClick={() => {
+                        decline.reset()
+                        confirm.mutate(proposal.id)
+                      }}
                     >
                       Save {handoffLabel[proposal.kind].toLowerCase()}
                     </button>
@@ -115,7 +179,10 @@ export default function RunResult({
                       type="button"
                       className="btn"
                       disabled={busy}
-                      onClick={() => decline.mutate(proposal.id)}
+                      onClick={() => {
+                        confirm.reset()
+                        decline.mutate(proposal.id)
+                      }}
                     >
                       Decline
                     </button>

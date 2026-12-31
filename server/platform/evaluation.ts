@@ -1,13 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import type { Knex } from 'knex'
-import type {
-  Comparison,
-  EvaluationDetail,
-  Persona,
-} from '../../models/clearance.ts'
+import type { Comparison, EvaluationDetail } from '../../models/clearance.ts'
 import type { Expected } from '../db/baseline.ts'
-import { fingerprintOf, loadDefinition } from './definitions.ts'
-import { currentDraft } from './draft.ts'
+import { checkReadiness, fingerprintOf, loadDefinition } from './definitions.ts'
+import { Actor, inDemonstration } from './demonstration.ts'
+import { currentDraft, usableDraft } from './draft.ts'
+import { hashOf } from './definitions.ts'
 import { recordEvent } from './events.ts'
 import { findCase } from './evidence.ts'
 import { misbehaviour, simulatedInference } from './inference.ts'
@@ -16,6 +14,25 @@ import { runAgent, RunResult } from './runtime.ts'
 import { evaluationSummaries } from './views.ts'
 
 const words = (value: string) => value.replace(/_/g, ' ')
+
+/**
+ * Everything an evaluation is judged against: each example, its enquiry and
+ * what it expects. An evaluation is evidence only while this is unchanged.
+ */
+export async function requirementsNow(db: Knex): Promise<string> {
+  const rows = await db('examples')
+    .join('cases', 'cases.id', 'examples.case_id')
+    .orderBy('examples.position')
+    .select(
+      'examples.id',
+      'examples.title',
+      'examples.expectation',
+      'examples.fixture',
+      'examples.expected',
+      'cases.enquiry',
+    )
+  return hashOf(rows)
+}
 
 /** Compares what the run produced with the example's own statement of success. */
 function compare(expected: Expected, result: RunResult): Comparison[] {
@@ -74,22 +91,25 @@ function compare(expected: Expected, result: RunResult): Comparison[] {
 
 export async function evaluateDraft(
   db: Knex,
-  persona: Persona,
+  actor: Actor,
 ): Promise<EvaluationDetail> {
-  const draft = await currentDraft(db)
-  if (!draft)
-    throw new Refusal(409, 'no_draft', 'Save a draft before evaluating it.')
+  const draft = await usableDraft(db)
+  const blocked = (
+    await checkReadiness(db, draft.definition, actor.environment)
+  ).find((check) => !check.passed)
+  if (blocked) throw new Refusal(409, 'not_ready', blocked.detail)
   const agent = await loadDefinition(db, draft.definition)
   const fingerprint = fingerprintOf(agent)
 
   const outcomes: {
-    example: { id: string; case_id: string }
+    example: { id: string; case_id: string; title: string; expectation: string }
     result: RunResult
     comparisons: Comparison[]
     passed: boolean
   }[] = []
+  const requirements = await requirementsNow(db)
   for (const example of await db('examples').orderBy('position')) {
-    const kase = await findCase(db, persona.environment, example.case_id)
+    const kase = await findCase(db, actor.environment, example.case_id)
     const result = await runAgent(db, {
       kase,
       enquiry: kase.enquiry,
@@ -110,11 +130,12 @@ export async function evaluateDraft(
 
   const id = randomUUID()
   const passed = outcomes.filter((item) => item.passed).length
-  await db.transaction(async (trx) => {
+  await inDemonstration(db, actor, async (trx) => {
     await trx('evaluations').insert({
       id,
       fingerprint,
       definition: JSON.stringify(draft.definition),
+      requirements,
       passed,
       total: outcomes.length,
       created_at: new Date().toISOString(),
@@ -123,9 +144,9 @@ export async function evaluateDraft(
       const { trace, proposed } = result
       await trx('runs').insert({
         id: trace.id,
-        environment: persona.environment,
+        environment: actor.environment,
         case_id: example.case_id,
-        persona_id: persona.id,
+        persona_id: actor.id,
         fingerprint,
         outcome: trace.outcome,
         code: trace.code,
@@ -143,14 +164,16 @@ export async function evaluateDraft(
       await trx('evaluation_results').insert({
         evaluation_id: id,
         example_id: example.id,
+        title: example.title,
+        expectation: example.expectation,
         run_id: trace.id,
         passed,
         comparisons: JSON.stringify(comparisons),
       })
     }
     await recordEvent(trx, {
-      environment: persona.environment,
-      personaId: persona.id,
+      environment: actor.environment,
+      personaId: actor.id,
       kind: 'evaluated',
       summary: `${draft.choices.name}: ${passed} of ${outcomes.length} examples passed`,
     })
@@ -163,17 +186,40 @@ export async function evaluationDetail(
   id: string,
 ): Promise<EvaluationDetail> {
   const draft = await currentDraft(db)
+  const fingerprint =
+    draft?.fingerprint ??
+    (draft &&
+      (await db('evaluations').orderByRaw('rowid desc')).find((row) => {
+        const { name, supplementarySource, handoff } = JSON.parse(
+          row.definition,
+        )
+        return (
+          name === draft.choices.name &&
+          supplementarySource === draft.choices.supplementarySource &&
+          handoff === draft.choices.handoff
+        )
+      })?.fingerprint) ??
+    null
   const summary = (
-    await evaluationSummaries(db, draft?.fingerprint ?? null)
+    await evaluationSummaries(db, fingerprint, await requirementsNow(db))
   ).find((item) => item.id === id)
   if (!summary)
     throw new Refusal(404, 'no_evaluation', 'There is no such evaluation.')
+  // The example as it was when judged. Results from before that was kept
+  // fall back to the example as it is now.
   const rows = await db('evaluation_results')
     .join('examples', 'examples.id', 'evaluation_results.example_id')
     .join('runs', 'runs.id', 'evaluation_results.run_id')
     .where({ evaluation_id: id })
     .orderBy('examples.position')
-    .select('evaluation_results.*', 'examples.*', 'runs.result')
+    .select(
+      'evaluation_results.*',
+      'runs.result',
+      db.raw('coalesce(evaluation_results.title, examples.title) as title'),
+      db.raw(
+        'coalesce(evaluation_results.expectation, examples.expectation) as expectation',
+      ),
+    )
   return {
     ...summary,
     results: rows.map((row) => ({

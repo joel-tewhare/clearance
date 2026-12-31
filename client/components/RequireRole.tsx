@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router'
 import type { Role } from '../../models/clearance.ts'
 import { useSession, useTakeRole } from '../hooks/useSession.ts'
+import { ChangeProblem } from './ui.tsx'
 
 /** Explains a mismatch early. The server is what actually enforces it. */
 export default function RequireRole({ needs }: { needs: Role }) {
@@ -21,6 +22,12 @@ export default function RequireRole({ needs }: { needs: Role }) {
           ? `${session.persona.name} does not have access to it.`
           : 'Choose who you are acting as first.'}
       </p>
+      {takeRole.error && (
+        <ChangeProblem
+          error={takeRole.error}
+          refused="That role could not be taken"
+        />
+      )}
       {needed && (
         <button
           type="button"

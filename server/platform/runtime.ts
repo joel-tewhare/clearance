@@ -46,13 +46,16 @@ const beyondAuthority =
 const beyondMessage =
   'This agent gathers evidence and prepares internal work. It cannot approve a sample, grant permission or contact anyone.'
 
+/** Null unless both a title and an artist are actually named. */
 function parseEnquiry(enquiry: string) {
   const match = enquiry
     .trim()
     .match(/^can (?:we|i) sample (.+) by (.+?)\s*\??$/i)
   if (!match) return null
   const clean = (text: string) => text.replace(/^["“”']+|["“”']+$/g, '').trim()
-  return { title: clean(match[1]), artist: clean(match[2]) }
+  const subject = { title: clean(match[1]), artist: clean(match[2]) }
+  const isNamed = (text: string) => /[^\s?"“”']/.test(text)
+  return isNamed(subject.title) && isNamed(subject.artist) ? subject : null
 }
 
 /**

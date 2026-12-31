@@ -7,6 +7,7 @@ import type {
   HandoffContent,
   SupplementarySource,
 } from '../../models/clearance.ts'
+import { wasRefused } from '../apis/clearance.ts'
 
 export const handoffLabel: Record<Handoff, string> = {
   'research-task': 'Research task',
@@ -66,6 +67,33 @@ export function Problem({ title, detail }: { title: string; detail: string }) {
       <p className="font-semibold text-conflict">{title}</p>
       <p className="mt-1">{detail}</p>
     </div>
+  )
+}
+
+/** Reports a failed change without claiming an outcome nobody confirmed. */
+export function ChangeProblem({
+  error,
+  refused,
+}: {
+  error: Error
+  refused: string
+}) {
+  return (
+    <Problem
+      title={
+        wasRefused(error) ? refused : 'We can’t tell whether this was saved'
+      }
+      detail={error.message}
+    />
+  )
+}
+
+/** Shown with the last known state when it could not be read again. */
+export function OutOfDate() {
+  return (
+    <p role="status" className="font-medium text-unresolved">
+      This page could not be refreshed, so it may be out of date.
+    </p>
   )
 }
 
@@ -162,7 +190,7 @@ export function HandoffPreview({
 }) {
   return (
     <dl className="space-y-3">
-      {kind === 'specialist-brief' && (
+      {(content.proposedUse || kind === 'specialist-brief') && (
         <div>
           <dt className="text-sm text-muted">Customer’s proposed use</dt>
           <dd>

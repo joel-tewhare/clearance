@@ -184,7 +184,7 @@ describe('deployment', () => {
     ],
     [
       'a disallowed lookup',
-      'connection',
+      'permission',
       () => disallow('rights-holder-lookup'),
     ],
     [

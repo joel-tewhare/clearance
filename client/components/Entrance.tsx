@@ -1,5 +1,6 @@
 import type { Role } from '../../models/clearance.ts'
 import { useSession, useTakeRole } from '../hooks/useSession.ts'
+import { ChangeProblem } from './ui.tsx'
 
 const entrances: {
   role: Role
@@ -45,6 +46,12 @@ export default function Entrance() {
         </p>
       </div>
       {isPending && <p role="status">Loading the company…</p>}
+      {takeRole.error && (
+        <ChangeProblem
+          error={takeRole.error}
+          refused="That role could not be taken"
+        />
+      )}
       <div className="grid gap-5 md:grid-cols-2">
         {session &&
           entrances.map((entrance) => {

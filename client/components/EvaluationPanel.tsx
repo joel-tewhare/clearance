@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import type { ExampleResult, WorkbenchView } from '../../models/clearance.ts'
 import * as api from '../apis/clearance.ts'
+import { stillUnknown, type Attempt } from './Workbench.tsx'
 import {
+  ChangeProblem,
   Checks,
   Evidence,
   formatTime,
@@ -15,19 +17,30 @@ import {
 
 export default function EvaluationPanel({
   view,
+  attempt,
   onEvaluated,
 }: {
   view: WorkbenchView
+  attempt: Attempt
   onEvaluated: () => Promise<unknown>
 }) {
   const [chosenId, setChosenId] = useState<string | null>(null)
+  const [mine, setMine] = useState(0)
+  // Evaluations already on record when this attempt began. A newer one means
+  // the evaluation ran, whatever its reply said.
+  const [known, setKnown] = useState<string[]>([])
   const evaluate = useMutation({
     mutationFn: api.evaluateDraft,
-    onSuccess: async (evaluation) => {
+    onMutate: () => {
+      setKnown(view.evaluations.map((item) => item.id))
+      setMine(attempt.begin())
+    },
+    onSettled: async (evaluation) => {
       await onEvaluated()
-      setChosenId(evaluation.id)
+      if (evaluation) setChosenId(evaluation.id)
     },
   })
+  const happened = view.evaluations.some((item) => !known.includes(item.id))
   const shown =
     view.evaluations.find((item) => item.id === chosenId) ?? view.evaluations[0]
   const detail = useQuery({
@@ -52,10 +65,10 @@ export default function EvaluationPanel({
       >
         {evaluate.isPending ? 'Evaluating…' : 'Evaluate saved draft'}
       </button>
-      {evaluate.error && (
-        <Problem
-          title="The evaluation did not run"
-          detail={evaluate.error.message}
+      {evaluate.error && stillUnknown(evaluate, attempt, mine, happened) && (
+        <ChangeProblem
+          error={evaluate.error}
+          refused="The evaluation did not run"
         />
       )}
 
@@ -98,9 +111,11 @@ export default function EvaluationPanel({
           </div>
           <p role="status" className="font-medium">
             {shown.passed} of {shown.total} examples passed.{' '}
-            {shown.current
-              ? 'These results describe the saved draft.'
-              : 'These results describe an earlier definition. They stay on record but cannot qualify the current draft.'}
+            {!shown.current
+              ? 'These results describe an earlier definition. They stay on record but cannot qualify the current draft.'
+              : shown.requirementsCurrent
+                ? 'These results describe the saved draft.'
+                : 'These results describe the saved draft, but not the examples as they are now. They stay on record but cannot qualify it until it is evaluated again.'}
           </p>
           {detail.error && (
             <Problem

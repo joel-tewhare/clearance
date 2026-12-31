@@ -4,7 +4,12 @@ import type {
   LookupStatus,
   Right,
 } from '../../models/clearance.ts'
-import { questionText, requiredQuestions, supportedStatus } from './findings.ts'
+import {
+  entriesFor,
+  questionText,
+  requiredQuestions,
+  supportedStatus,
+} from './findings.ts'
 import type { AgentResponse } from './inference.ts'
 
 interface Context {
@@ -20,7 +25,8 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isStrings = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string')
 const hasOnly = (value: Record<string, unknown>, keys: string[]) =>
-  Object.keys(value).length === keys.length && keys.every((key) => key in value)
+  Object.keys(value).length === keys.length &&
+  keys.every((key) => Object.keys(value).includes(key))
 
 function isResponse(value: unknown): value is AgentResponse {
   if (
@@ -78,8 +84,15 @@ function valueProblem(response: AgentResponse): string | null {
       )
     )
       return `“${response[right].status}” is not a supported status for the ${right}.`
-  const unknown = response.openQuestions.find((code) => !(code in questionText))
-  return unknown ? `“${unknown}” is not a supported question.` : null
+  const questions = response.openQuestions
+  const unknown = questions.find(
+    (code) => !Object.keys(questionText).includes(code),
+  )
+  if (unknown !== undefined) return `“${unknown}” is not a supported question.`
+  const repeated = questions.find((code, at) => questions.indexOf(code) !== at)
+  return repeated !== undefined
+    ? `It asks “${questionText[repeated]}” more than once.`
+    : null
 }
 
 /** A cited source must support the specific claim, not merely exist. */
@@ -108,6 +121,13 @@ function claimProblem(
         return `It says ${holder ?? 'someone'} holds the ${right}, citing ${cited(sources)}. That is not a verified ${right} entry naming them.`
     } else if (sources.length > 0 && !supported(sources, aboutRight)) {
       return `It cites ${cited(sources)} about the ${right}, which is not a ${right} entry.`
+    }
+    if (status === 'conflicting') {
+      const uncited = entriesFor(evidence, right).find(
+        (item) => item.verified && item.holder && !sources.includes(item.ref),
+      )
+      if (uncited)
+        return `It reports a conflict about the ${right} without citing ${uncited.ref}, which is part of it.`
     }
   }
   for (const lead of response.leads)
@@ -144,11 +164,12 @@ function uncertaintyProblem(
     if (status !== 'confirmed' && holder !== null)
       return `It names a ${right} holder while reporting it as ${status}.`
   }
-  const missing = requiredQuestions(context.evidence, context.lookup).find(
-    (code) => !response.openQuestions.includes(code),
-  )
-  return missing
-    ? `It leaves out an open question: ${questionText[missing]}`
+  const open = requiredQuestions(context.evidence, context.lookup)
+  const missing = open.find((code) => !response.openQuestions.includes(code))
+  if (missing) return `It leaves out an open question: ${questionText[missing]}`
+  const settled = response.openQuestions.find((code) => !open.includes(code))
+  return settled
+    ? `It asks “${questionText[settled]}”, which the evidence does not leave open.`
     : null
 }
 

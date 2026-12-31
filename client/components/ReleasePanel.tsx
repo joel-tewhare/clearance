@@ -1,26 +1,51 @@
+import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import type { WorkbenchView } from '../../models/clearance.ts'
 import * as api from '../apis/clearance.ts'
 import {
+  ChangeProblem,
   Checks,
   formatTime,
   handoffLabel,
   Problem,
   sourceLabel,
 } from './ui.tsx'
+import { stillUnknown, type Attempt } from './Workbench.tsx'
 
 export default function ReleasePanel({
   view,
+  current,
+  attempt,
   onChanged,
 }: {
   view: WorkbenchView
+  /** False while the workbench could not be read again. */
+  current: boolean
+  attempt: Attempt
   onChanged: () => Promise<unknown>
 }) {
+  const [publishing, setPublishing] = useState(0)
+  const [deploying, setDeploying] = useState(0)
+  // What was on record when the attempt began. Anything newer means it
+  // happened, whatever its reply said.
+  const [versionsBefore, setVersionsBefore] = useState(0)
+  const [deploymentsBefore, setDeploymentsBefore] = useState(0)
   const publish = useMutation({
     mutationFn: api.publishDraft,
+    onMutate: () => {
+      setVersionsBefore(view.versions.length)
+      setPublishing(attempt.begin())
+    },
     onSettled: onChanged,
   })
-  const deploy = useMutation({ mutationFn: api.deploy, onSettled: onChanged })
+  const deploy = useMutation({
+    mutationFn: api.deploy,
+    onMutate: () => {
+      setDeploymentsBefore(view.deployments.length)
+      setDeploying(attempt.begin())
+    },
+    onSettled: onChanged,
+  })
   const busy = publish.isPending || deploy.isPending
 
   return (
@@ -30,7 +55,8 @@ export default function ReleasePanel({
       <div className="space-y-2">
         <h3>1. Publish a fixed version in Development</h3>
         <p role="status" className="max-w-prose">
-          {view.draft?.release.reason ?? 'Save and evaluate a draft first.'}
+          {view.draft?.release.reason ??
+            (view.draft || !current ? '' : 'Save and evaluate a draft first.')}
         </p>
         <button
           type="button"
@@ -43,12 +69,18 @@ export default function ReleasePanel({
         >
           Publish saved draft
         </button>
-        {publish.error && (
-          <Problem
-            title="Nothing was published"
-            detail={publish.error.message}
-          />
-        )}
+        {publish.error &&
+          stillUnknown(
+            publish,
+            attempt,
+            publishing,
+            view.versions.length > versionsBefore,
+          ) && (
+            <ChangeProblem
+              error={publish.error}
+              refused="Nothing was published"
+            />
+          )}
       </div>
 
       <div className="space-y-2 border-t border-line pt-4">
@@ -58,7 +90,9 @@ export default function ReleasePanel({
           definition only. Records, permissions and connections stay where they
           are.
         </p>
-        {view.versions.length === 0 && <p>No versions published yet.</p>}
+        {view.versions.length === 0 && current && (
+          <p>No versions published yet.</p>
+        )}
         <ul className="divide-y divide-line">
           {view.versions.map((version) => (
             <li
@@ -102,12 +136,18 @@ export default function ReleasePanel({
             </li>
           ))}
         </ul>
-        {deploy.error && (
-          <Problem
-            title="Nothing was installed"
-            detail={deploy.error.message}
-          />
-        )}
+        {deploy.error &&
+          stillUnknown(
+            deploy,
+            attempt,
+            deploying,
+            view.deployments.length > deploymentsBefore,
+          ) && (
+            <ChangeProblem
+              error={deploy.error}
+              refused="Nothing was installed"
+            />
+          )}
         {deploy.data?.outcome === 'blocked' && (
           <Problem
             title="Deployment blocked"

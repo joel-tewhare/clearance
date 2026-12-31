@@ -150,6 +150,8 @@ export interface EvaluationSummary extends DraftChoices {
   id: string
   fingerprint: string
   current: boolean
+  /** False once any example, enquiry or expectation has changed since. */
+  requirementsCurrent: boolean
   passed: number
   total: number
   createdAt: string

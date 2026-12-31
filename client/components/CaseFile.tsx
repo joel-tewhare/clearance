@@ -1,17 +1,20 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import type {
   CaseView,
   ProposalStatus,
+  SavedHandoff,
   RunView,
 } from '../../models/clearance.ts'
 import * as api from '../apis/clearance.ts'
 import RunResult from './RunResult.tsx'
 import {
+  ChangeProblem,
   formatTime,
   HandoffPreview,
   handoffLabel,
+  OutOfDate,
   Problem,
   sourceLabel,
 } from './ui.tsx'
@@ -28,18 +31,69 @@ const runState = (run: RunView) =>
 
 export default function CaseFile() {
   const { id = '' } = useParams()
-  const { data, error } = useQuery({
+  const { data, error, isFetching } = useQuery({
     queryKey: ['case', id],
     queryFn: () => api.getCase(id),
   })
+  // What the server returned for a change the case could not then be reread
+  // for. It stands in until the case is read again.
+  const [returned, setReturned] = useState<{
+    runs: RunView[]
+    saved: SavedHandoff[]
+  }>({ runs: [], saved: [] })
+  const file = useMemo(() => {
+    if (!data || (!error && !isFetching)) return data
+    const runs = [
+      ...returned.runs.filter(
+        (run) => !data.runs.some((known) => known.id === run.id),
+      ),
+      ...data.runs,
+    ]
+    return {
+      ...data,
+      runs: runs.map(
+        (run) => returned.runs.find((r) => r.id === run.id) ?? run,
+      ),
+      savedWork: [
+        ...data.savedWork,
+        ...returned.saved.filter(
+          (item) => !data.savedWork.some((known) => known.id === item.id),
+        ),
+      ],
+    }
+  }, [data, error, isFetching, returned])
 
-  if (error)
+  if (error && (!data || api.wasRefused(error)))
     return <Problem title="This case is unavailable" detail={error.message} />
-  if (!data) return <p role="status">Loading the case…</p>
-  return <OpenCase key={data.id} file={data} />
+  if (!file) return <p role="status">Loading the case…</p>
+  return (
+    <>
+      {error && <OutOfDate />}
+      <OpenCase
+        key={file.id}
+        file={file}
+        current={!error}
+        onReturned={(run, saved) =>
+          setReturned((known) => ({
+            runs: [run, ...known.runs.filter((r) => r.id !== run.id)],
+            saved: saved ? [...known.saved, saved] : known.saved,
+          }))
+        }
+      />
+    </>
+  )
 }
 
-function OpenCase({ file }: { file: CaseView }) {
+function OpenCase({
+  file,
+  current,
+  onReturned,
+}: {
+  file: CaseView
+  /** False while the case could not be read again. */
+  current: boolean
+  onReturned: (run: RunView, saved?: SavedHandoff) => void
+}) {
   const queryClient = useQueryClient()
   const [enquiry, setEnquiry] = useState(file.enquiry)
   const [agentId, setAgentId] = useState<string | null>(null)
@@ -49,9 +103,12 @@ function OpenCase({ file }: { file: CaseView }) {
     queryClient.invalidateQueries({ queryKey: ['case', file.id] })
   const investigate = useMutation({
     mutationFn: api.investigate,
-    onSuccess: async (run) => {
+    onSettled: async (run) => {
       await refresh()
-      setRunId(run.id)
+      if (run) {
+        onReturned(run)
+        setRunId(run.id)
+      }
     },
   })
 
@@ -143,9 +200,9 @@ function OpenCase({ file }: { file: CaseView }) {
       </form>
 
       {investigate.error && (
-        <Problem
-          title="The investigation did not run"
-          detail={investigate.error.message}
+        <ChangeProblem
+          error={investigate.error}
+          refused="The investigation did not run"
         />
       )}
 
@@ -171,15 +228,21 @@ function OpenCase({ file }: { file: CaseView }) {
       )}
 
       {run ? (
-        <RunResult key={run.id} run={run} onSettled={refresh} />
+        <RunResult
+          key={run.id}
+          run={run}
+          current={current}
+          onSettled={refresh}
+          onReturned={onReturned}
+        />
       ) : (
-        <p>No agent has investigated this enquiry yet.</p>
+        current && <p>No agent has investigated this enquiry yet.</p>
       )}
 
       <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
         <section className="panel" aria-labelledby="saved-title">
           <h2 id="saved-title">Work saved on this case</h2>
-          {file.savedWork.length === 0 && (
+          {file.savedWork.length === 0 && current && (
             <p className="mt-2 text-muted">
               Nothing has been saved. Confirming a proposal saves it here.
             </p>

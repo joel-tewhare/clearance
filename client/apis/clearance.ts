@@ -20,6 +20,19 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * True only if the server answered that it would not do this. After a lost
+ * reply or a server fault, the change may or may not have been saved.
+ */
+export const wasRefused = (error: Error) =>
+  error instanceof ApiError && error.status < 500
+
+const noReply = () => {
+  throw new Error(
+    'No complete reply came back from the server. Check that it is running, then reload to see what is saved.',
+  )
+}
+
 async function call<T>(
   method: 'GET' | 'POST' | 'PUT',
   path: string,
@@ -29,18 +42,13 @@ async function call<T>(
     method,
     headers: body && { 'Content-Type': 'application/json' },
     body: body && JSON.stringify(body),
-  }).catch(() => {
-    throw new Error(
-      'The server did not respond. Check that it is running, then reload to see what is saved.',
-    )
-  })
+  }).catch(noReply)
+  if (response.ok) return response.json().catch(noReply)
   const result = await response.json().catch(() => null)
-  if (!response.ok)
-    throw new ApiError(
-      response.status,
-      result?.message ?? 'The server could not complete this.',
-    )
-  return result
+  throw new ApiError(
+    response.status,
+    result?.message ?? 'The server could not complete this.',
+  )
 }
 
 const id = encodeURIComponent

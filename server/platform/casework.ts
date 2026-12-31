@@ -2,11 +2,19 @@ import { randomUUID } from 'node:crypto'
 import type { Knex } from 'knex'
 import type {
   ConfirmationView,
-  Persona,
+  HandoffContent,
   ProposalView,
   RunView,
 } from '../../models/clearance.ts'
-import { checkReadiness, fingerprintOf, loadDefinition } from './definitions.ts'
+import { checkResponse } from './checks.ts'
+import {
+  checkReadiness,
+  fingerprintOf,
+  hashOf,
+  loadDefinition,
+} from './definitions.ts'
+import { questionText } from './findings.ts'
+import { Actor, inDemonstration } from './demonstration.ts'
 import { recordEvent } from './events.ts'
 import { evidenceHash, findCase, retrieveEvidence } from './evidence.ts'
 import { InferenceProvider, simulatedInference } from './inference.ts'
@@ -23,16 +31,9 @@ const outcomeSummary = {
   blocked: 'could not run',
 }
 
-/** One open research task per case: a second would ask the same question. */
-async function openResearchTask(db: Knex, caseId: string) {
-  return db('handoffs')
-    .where({ case_id: caseId, kind: 'research-task' })
-    .first()
-}
-
 export async function investigate(
   db: Knex,
-  persona: Persona,
+  actor: Actor,
   caseId: string,
   input: { installationId?: unknown; enquiry?: unknown },
   infer: InferenceProvider = simulatedInference,
@@ -49,11 +50,11 @@ export async function investigate(
       'invalid_enquiry',
       'Enter an enquiry of up to 500 characters and choose an agent.',
     )
-  const kase = await findCase(db, persona.environment, caseId)
+  const kase = await findCase(db, actor.environment, caseId)
   const installation = await db('installations')
     .where({
       id: installationId,
-      environment: persona.environment,
+      environment: actor.environment,
       active: true,
     })
     .first()
@@ -78,27 +79,18 @@ export async function investigate(
     agentVersion: installation.version_label,
     infer,
   })
-  const { trace } = result
-  let { proposed } = result
-  const existing = await openResearchTask(db, kase.id)
-  if (proposed?.kind === 'research-task' && existing) {
-    proposed = null
-    trace.outcome = 'no_gap'
-    trace.code = 'already_open'
-    trace.message = `Research task ${existing.reference} is already open for this question, so a second one was not proposed.`
-  }
-
+  const { trace, proposed } = result
   const proposal: ProposalView | null = proposed && {
     id: randomUUID(),
     status: 'pending',
     ...proposed,
   }
-  await db.transaction(async (trx) => {
+  await inDemonstration(db, actor, async (trx) => {
     await trx('runs').insert({
       id: trace.id,
-      environment: persona.environment,
+      environment: actor.environment,
       case_id: kase.id,
-      persona_id: persona.id,
+      persona_id: actor.id,
       installation_id: installation.id,
       fingerprint: installation.fingerprint,
       outcome: trace.outcome,
@@ -111,7 +103,7 @@ export async function investigate(
         id: proposal.id,
         run_id: trace.id,
         case_id: kase.id,
-        persona_id: persona.id,
+        persona_id: actor.id,
         installation_id: installation.id,
         kind: proposal.kind,
         status: proposal.status,
@@ -120,23 +112,23 @@ export async function investigate(
         created_at: trace.createdAt,
       })
     await recordEvent(trx, {
-      environment: persona.environment,
-      personaId: persona.id,
+      environment: actor.environment,
+      personaId: actor.id,
       caseId: kase.id,
       kind: `run_${trace.outcome}`,
-      summary: `${persona.name} asked ${trace.agentName} ${trace.agentVersion}: ${outcomeSummary[trace.outcome]}`,
+      summary: `${actor.name} asked ${trace.agentName} ${trace.agentVersion}: ${outcomeSummary[trace.outcome]}`,
     })
   })
   return employeeRunView(trace, proposal)
 }
 
-async function findProposal(db: Knex, persona: Persona, id: string) {
+async function findProposal(db: Knex, actor: Actor, id: string) {
   const row = await db('proposals')
     .join('cases', 'cases.id', 'proposals.case_id')
     .where({
       'proposals.id': id,
-      'proposals.persona_id': persona.id,
-      'cases.environment': persona.environment,
+      'proposals.persona_id': actor.id,
+      'cases.environment': actor.environment,
     })
     .first('proposals.*')
   if (!row) throw new Refusal(404, 'no_proposal', 'There is no such proposal.')
@@ -146,21 +138,23 @@ async function findProposal(db: Knex, persona: Persona, id: string) {
 /** Returns why the reviewed proposal can no longer be saved, or null. */
 async function whatChanged(
   db: Knex,
-  persona: Persona,
+  actor: Actor,
   proposal: {
     case_id: string
     installation_id: string
+    run_id: string
     kind: string
+    content: string
     evidence_hash: string
   },
 ): Promise<string | null> {
-  const kase = await findCase(db, persona.environment, proposal.case_id)
+  const kase = await findCase(db, actor.environment, proposal.case_id)
   if (kase.status !== 'open') return 'The case is no longer open.'
 
   const installation = await db('installations')
     .where({
       id: proposal.installation_id,
-      environment: persona.environment,
+      environment: actor.environment,
       active: true,
     })
     .first()
@@ -168,10 +162,14 @@ async function whatChanged(
     return 'The agent that prepared this has since been replaced.'
   const definition = JSON.parse(installation.definition)
 
-  // The directory is not asked again: its answer was a lead when reviewed.
+  // The directory is not asked again, so an outage does not undo a retrieved
+  // lead. Withdrawn permission does, for work that consulted it.
+  const { lookup }: HandoffContent = JSON.parse(proposal.content)
+  const irrelevant = ['operation', 'connection']
+  if (lookup.status === 'not_needed') irrelevant.push('permission')
   const blocked = (
-    await checkReadiness(db, definition, persona.environment)
-  ).find((check) => !check.passed && check.stage !== 'connection')
+    await checkReadiness(db, definition, actor.environment)
+  ).find((check) => !check.passed && !irrelevant.includes(check.stage))
   if (blocked) return blocked.detail
   if (
     fingerprintOf(await loadDefinition(db, definition)) !==
@@ -181,7 +179,7 @@ async function whatChanged(
 
   const evidence = await retrieveEvidence(
     db,
-    persona.environment,
+    actor.environment,
     definition.sources,
     kase,
     kase.id,
@@ -189,22 +187,45 @@ async function whatChanged(
   if (evidenceHash(kase, evidence) !== proposal.evidence_hash)
     return 'The evidence behind this proposal has changed since you reviewed it.'
 
-  const existing =
-    proposal.kind === 'research-task' && (await openResearchTask(db, kase.id))
-  return existing
-    ? `Research task ${existing.reference} is already open for this question.`
-    : null
+  // Kept is not the same as acceptable: the stored response must still pass
+  // the current checks, and the proposal must be what that response supports.
+  const run = await db('runs').where({ id: proposal.run_id }).first()
+  const trace = JSON.parse(run.result)
+  const checked = checkResponse(trace.response ?? '', {
+    evidence: trace.evidence,
+    lookup: trace.lookup?.status,
+    permittedAction: (await loadDefinition(db, definition)).workflow.action,
+  })
+  const supported = checked.response && {
+    recording: { right: 'recording', ...checked.response.recording },
+    composition: { right: 'composition', ...checked.response.composition },
+    leads: checked.response.leads,
+    proposedUse: checked.response.proposedUse,
+    openQuestions: checked.response.openQuestions.map(
+      (code) => questionText[code],
+    ),
+  }
+  const { recording, composition, leads, proposedUse, openQuestions } =
+    JSON.parse(proposal.content)
+  return supported &&
+    proposal.kind === (await loadDefinition(db, definition)).workflow.handoff &&
+    hashOf({ recording, composition, leads, proposedUse, openQuestions }) ===
+      hashOf(supported)
+    ? null
+    : 'This proposal no longer meets the checks a response must pass.'
 }
 
 export async function confirmProposal(
   db: Knex,
-  persona: Persona,
+  actor: Actor,
   id: string,
 ): Promise<ConfirmationView> {
   // Staleness is returned, not thrown, so that marking it stale is committed.
-  const result = await db.transaction(
+  const result = await inDemonstration(
+    db,
+    actor,
     async (trx): Promise<{ repeated: boolean } | { stale: string }> => {
-      const proposal = await findProposal(trx, persona, id)
+      const proposal = await findProposal(trx, actor, id)
       if (proposal.status === 'confirmed') return { repeated: true }
       if (proposal.status === 'declined')
         throw new Refusal(
@@ -219,10 +240,10 @@ export async function confirmProposal(
           'This proposal is out of date. Investigate again to review a current one.',
         )
 
-      const changed = await whatChanged(trx, persona, proposal)
+      const changed = await whatChanged(trx, actor, proposal)
       const event = {
-        environment: persona.environment,
-        personaId: persona.id,
+        environment: actor.environment,
+        personaId: actor.id,
         caseId: proposal.case_id,
       }
       if (changed) {
@@ -246,7 +267,7 @@ export async function confirmProposal(
         reference,
         proposal_id: id,
         case_id: proposal.case_id,
-        persona_id: persona.id,
+        persona_id: actor.id,
         kind: proposal.kind,
         content: proposal.content,
         created_at: new Date().toISOString(),
@@ -255,7 +276,7 @@ export async function confirmProposal(
       await recordEvent(trx, {
         ...event,
         kind: 'handoff_saved',
-        summary: `${persona.name} confirmed ${reference}`,
+        summary: `${actor.name} confirmed ${reference}`,
       })
       return { repeated: false }
     },
@@ -271,9 +292,9 @@ export async function confirmProposal(
   return { handoff, repeated: result.repeated }
 }
 
-export async function declineProposal(db: Knex, persona: Persona, id: string) {
-  await db.transaction(async (trx) => {
-    const proposal = await findProposal(trx, persona, id)
+export async function declineProposal(db: Knex, actor: Actor, id: string) {
+  await inDemonstration(db, actor, async (trx) => {
+    const proposal = await findProposal(trx, actor, id)
     if (proposal.status === 'declined') return
     if (proposal.status !== 'pending')
       throw new Refusal(
@@ -283,11 +304,11 @@ export async function declineProposal(db: Knex, persona: Persona, id: string) {
       )
     await trx('proposals').where({ id }).update({ status: 'declined' })
     await recordEvent(trx, {
-      environment: persona.environment,
-      personaId: persona.id,
+      environment: actor.environment,
+      personaId: actor.id,
       caseId: proposal.case_id,
       kind: 'proposal_declined',
-      summary: `${persona.name} declined a proposal. Nothing was saved`,
+      summary: `${actor.name} declined a proposal. Nothing was saved`,
     })
   })
 }

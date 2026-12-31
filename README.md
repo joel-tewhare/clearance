@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). No accounts or keys are needed. The API runs on port 3000.
+Open [http://localhost:5173](http://localhost:5173). No accounts or keys are needed. The API runs on port 3000 and accepts connections from this computer only.
 
 There are two ways in, and either can come first:
 

@@ -166,7 +166,18 @@ export async function companyResources(db: Knex) {
     title: row.title,
     description: row.body,
   })
+  // A resource with no current revision is simply not offered.
   const source = (id: string) => rows.find((row) => row.id === id)
+  const offered = (id: string) => {
+    const row = source(id)
+    return row ? [option(row)] : []
+  }
+  const curated = (kind: string, id: string) => {
+    const row = ofKind(kind)[0]
+    return row
+      ? text(row)
+      : { id, revision: 0, title: 'Not currently offered', body: '' }
+  }
   const examples = await db('examples').orderBy('position')
   return {
     need: {
@@ -175,18 +186,18 @@ export async function companyResources(db: Knex) {
       detail:
         'When an enquiry reaches a specialist, they reread the customer’s message, look up the records and work out what is missing. They want the proposed use, the supporting records and the unanswered questions together, without anything uncertain presented as fact.',
     },
-    supplementarySources: (['previous-cases', 'customer-notes'] as const).map(
-      (id) => ({ id, ...option(source(id)) }),
-    ),
+    supplementarySources: (['previous-cases', 'customer-notes'] as const)
+      .filter((id) => source(id))
+      .map((id) => ({ id, ...offered(id)[0] })),
     handoffs: ofKind('workflow').map((row) => ({
       id: JSON.parse(row.content).handoff,
       ...option(row),
     })),
     commonSources: ['rights-register', 'clearance-procedure'].map(
-      (id) => source(id).title,
+      (id) => source(id)?.title ?? id,
     ),
-    instructions: text(ofKind('instructions')[0]),
-    prompt: text(ofKind('prompt')[0]),
+    instructions: curated('instructions', 'rights-agent-instructions'),
+    prompt: curated('prompt', 'assess-sample-enquiry'),
     workflows: ofKind('workflow').map((row) => ({
       ...text(row),
       handoff: JSON.parse(row.content).handoff,
@@ -202,6 +213,7 @@ export async function companyResources(db: Knex) {
 export async function evaluationSummaries(
   db: Knex,
   currentFingerprint: string | null,
+  requirements: string | null = null,
 ): Promise<EvaluationSummary[]> {
   const rows = await db('evaluations').orderByRaw(newestFirst)
   return rows.map((row) => ({
@@ -209,6 +221,8 @@ export async function evaluationSummaries(
     id: row.id,
     fingerprint: row.fingerprint,
     current: row.fingerprint === currentFingerprint,
+    requirementsCurrent:
+      requirements === null || row.requirements === requirements,
     passed: row.passed,
     total: row.total,
     createdAt: row.created_at,

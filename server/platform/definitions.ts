@@ -101,20 +101,21 @@ export async function resolveDefinition(
   }
 }
 
+const revisionGone = ({ id, revision }: Pin) =>
+  `${id} revision ${revision} is no longer available.`
+
+/**
+ * Reads what a definition refers to, whether or not it may still be used, so
+ * history and fingerprints survive a withdrawal. checkReadiness decides use.
+ */
 export async function loadDefinition(
   db: Knex,
   definition: AgentDefinition,
 ): Promise<LoadedDefinition> {
-  const load = async ({ id, revision }: Pin) => {
-    const row = await db('catalogue')
-      .where({ id, revision, available: true })
-      .first()
-    if (!row)
-      throw new Refusal(
-        409,
-        'missing_revision',
-        `${id} revision ${revision} is no longer available.`,
-      )
+  const load = async (pin: Pin) => {
+    const { id, revision } = pin
+    const row = await db('catalogue').where({ id, revision }).first()
+    if (!row) throw new Refusal(409, 'missing_revision', revisionGone(pin))
     return row
   }
   const instructions = await load(definition.instructions)
@@ -170,28 +171,30 @@ export async function checkReadiness(
   const place = environment === 'development' ? 'Development' : 'Production'
   const checks: CheckResult[] = []
 
-  try {
-    await loadDefinition(db, definition)
-    checks.push({
-      stage: 'revisions',
-      label: 'Instructions, prompt and workflow',
-      passed: true,
-      detail: 'The exact revisions this definition uses are available.',
-    })
-  } catch (error) {
-    if (!(error instanceof Refusal)) throw error
-    checks.push({
-      stage: 'revisions',
-      label: 'Instructions, prompt and workflow',
-      passed: false,
-      detail: error.message,
-    })
+  const { instructions, prompt, workflow } = definition
+  let gone: Pin | null = null
+  for (const pin of [instructions, prompt, workflow]) {
+    const { id, revision } = pin
+    const row = await db('catalogue').where({ id, revision }).first()
+    // An older revision still on offer does not stand in for a withdrawn one.
+    const offered = await db('catalogue')
+      .where({ id, current: true, available: true })
+      .first()
+    if (!row?.available || !offered) gone = gone ?? pin
   }
+  checks.push({
+    stage: 'revisions',
+    label: 'Instructions, prompt and workflow',
+    passed: gone === null,
+    detail: gone
+      ? revisionGone(gone)
+      : 'The exact revisions this definition uses are available.',
+  })
 
   const blockedSources: string[] = []
   for (const id of definition.sources) {
     const available = await db('catalogue')
-      .where({ id, kind: 'source', available: true })
+      .where({ id, kind: 'source', current: true, available: true })
       .first()
     if (!available || !(await isAllowed(db, environment, id)))
       blockedSources.push(id)
@@ -216,21 +219,44 @@ export async function checkReadiness(
       : `${place} does not permit ${definition.workflow.id}.`,
   })
 
+  // Permission, the operation and its connection are separate questions.
   const lookupAllowed = await isAllowed(db, environment, definition.operation)
+  checks.push({
+    stage: 'permission',
+    label: 'Directory permission',
+    passed: lookupAllowed,
+    detail: lookupAllowed
+      ? `${place} permits the rights-holder lookup.`
+      : `${place} does not permit the rights-holder lookup.`,
+  })
+  const offered = await db('catalogue')
+    .where({
+      id: definition.operation,
+      kind: 'operation',
+      current: true,
+      available: true,
+    })
+    .first()
+  checks.push({
+    stage: 'operation',
+    label: 'Directory operation',
+    passed: Boolean(offered),
+    detail: offered
+      ? 'The company offers the rights-holder lookup.'
+      : 'The rights-holder lookup is not currently available from the company catalogue.',
+  })
   const connection = options.withoutConnection
     ? null
     : await connectionFor(db, environment, definition.operation)
   checks.push({
     stage: 'connection',
     label: 'Directory connection',
-    passed: lookupAllowed && connection !== null,
-    detail: !lookupAllowed
-      ? `${place} does not permit the rights-holder lookup.`
-      : options.withoutConnection
-        ? `Simulated for this rehearsal: ${place} was treated as having no connection. Its real one is untouched.`
-        : connection
-          ? `${place} has its own connection, ${connection.id}.`
-          : `${place} has no available connection for the rights-holder lookup.`,
+    passed: connection !== null,
+    detail: options.withoutConnection
+      ? `Simulated for this rehearsal: ${place} was treated as having no connection. Its real one is untouched.`
+      : connection
+        ? `${place} has its own connection, ${connection.id}.`
+        : `${place} has no available connection for the rights-holder lookup.`,
   })
   return checks
 }

@@ -16,7 +16,7 @@ export default function CaseList() {
         <Problem title="Cases could not be loaded" detail={error.message} />
       )}
       {!cases && !error && <p role="status">Loading cases…</p>}
-      {cases && (
+      {cases && !error && (
         <ul className="panel divide-y divide-line !py-0">
           {cases.map((item) => (
             <li
