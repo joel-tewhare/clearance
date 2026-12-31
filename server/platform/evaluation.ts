@@ -2,12 +2,22 @@ import { randomUUID } from 'node:crypto'
 import type { Knex } from 'knex'
 import type { Comparison, EvaluationDetail } from '../../models/clearance.ts'
 import type { Expected } from '../db/baseline.ts'
-import { checkReadiness, fingerprintOf, loadDefinition } from './definitions.ts'
+import {
+  AgentDefinition,
+  checkReadiness,
+  fingerprintOf,
+  hashOf,
+  loadDefinition,
+} from './definitions.ts'
 import { Actor, inDemonstration } from './demonstration.ts'
 import { currentDraft, usableDraft } from './draft.ts'
-import { hashOf } from './definitions.ts'
 import { recordEvent } from './events.ts'
-import { findCase } from './evidence.ts'
+import {
+  CaseRecord,
+  evidenceHash,
+  findCase,
+  retrieveEvidence,
+} from './evidence.ts'
 import { misbehaviour, simulatedInference } from './inference.ts'
 import { Refusal } from './refusal.ts'
 import { runAgent, RunResult } from './runtime.ts'
@@ -15,23 +25,84 @@ import { evaluationSummaries } from './views.ts'
 
 const words = (value: string) => value.replace(/_/g, ' ')
 
+interface ContractExample {
+  example: {
+    id: string
+    case_id: string
+    title: string
+    expectation: string
+    fixture: string | null
+    expected: string
+  }
+  kase: CaseRecord
+  evidence: string
+}
+
 /**
- * Everything an evaluation is judged against: each example, its enquiry and
- * what it expects. An evaluation is evidence only while this is unchanged.
+ * One reading of the contract an evaluation is judged against: each required
+ * example, the case it runs on, and the Development evidence this definition
+ * supplies to that case. Evidence the definition does not consult is left out,
+ * so unrelated company data does not end the evaluation's use.
  */
-export async function requirementsNow(db: Knex): Promise<string> {
-  const rows = await db('examples')
-    .join('cases', 'cases.id', 'examples.case_id')
-    .orderBy('examples.position')
-    .select(
-      'examples.id',
-      'examples.title',
-      'examples.expectation',
-      'examples.fixture',
-      'examples.expected',
-      'cases.enquiry',
+async function readContract(
+  db: Knex,
+  definition: AgentDefinition,
+): Promise<ContractExample[]> {
+  const examples = await db('examples').orderBy('position')
+  const inputs: ContractExample[] = []
+  for (const example of examples) {
+    const kase = await findCase(db, 'development', example.case_id)
+    const evidence = await retrieveEvidence(
+      db,
+      'development',
+      definition.sources,
+      kase,
+      kase.id,
     )
-  return hashOf(rows)
+    inputs.push({ example, kase, evidence: evidenceHash(kase, evidence) })
+  }
+  return inputs
+}
+
+function contractHash(
+  definition: AgentDefinition,
+  inputs: ContractExample[],
+): string {
+  return hashOf({
+    definition,
+    inputs: inputs.map(({ example, kase, evidence }) => ({
+      id: example.id,
+      caseId: example.case_id,
+      title: example.title,
+      expectation: example.expectation,
+      fixture: example.fixture,
+      expected: example.expected,
+      enquiry: kase.enquiry,
+      caseTitle: kase.title,
+      caseArtist: kase.artist,
+      evidence,
+    })),
+  })
+}
+
+export async function evaluationContract(
+  db: Knex,
+  definition: AgentDefinition,
+): Promise<string> {
+  return contractHash(definition, await readContract(db, definition))
+}
+
+/** The contract recorded for a stored definition, or null if it cannot be read. */
+export async function contractOf(
+  db: Knex,
+  definition: string,
+): Promise<string | null> {
+  try {
+    return await evaluationContract(db, JSON.parse(definition))
+  } catch (error) {
+    if (error instanceof Refusal) return null
+    throw error
+  }
 }
 
 /** Compares what the run produced with the example's own statement of success. */
@@ -107,9 +178,11 @@ export async function evaluateDraft(
     comparisons: Comparison[]
     passed: boolean
   }[] = []
-  const requirements = await requirementsNow(db)
-  for (const example of await db('examples').orderBy('position')) {
-    const kase = await findCase(db, actor.environment, example.case_id)
+  // Read the contract once, then run against that same reading.
+  const recorded = JSON.parse(JSON.stringify(draft.definition))
+  const inputs = await readContract(db, recorded)
+  const requirements = contractHash(recorded, inputs)
+  for (const { example, kase, evidence } of inputs) {
     const result = await runAgent(db, {
       kase,
       enquiry: kase.enquiry,
@@ -119,6 +192,13 @@ export async function evaluateDraft(
         ? misbehaviour[example.fixture]
         : simulatedInference,
     })
+    // A run that retrieved evidence must have used the evidence in the contract.
+    if (result.trace.evidence.length > 0 && result.evidenceHash !== evidence)
+      throw new Refusal(
+        409,
+        'contract_changed',
+        'The examples or their evidence changed while this evaluation was running, so nothing was recorded. Evaluate again.',
+      )
     const comparisons = compare(JSON.parse(example.expected), result)
     outcomes.push({
       example,
@@ -131,10 +211,17 @@ export async function evaluateDraft(
   const id = randomUUID()
   const passed = outcomes.filter((item) => item.passed).length
   await inDemonstration(db, actor, async (trx) => {
+    // The inputs used must still be the inputs in force, or nothing is recorded.
+    if ((await evaluationContract(trx, recorded)) !== requirements)
+      throw new Refusal(
+        409,
+        'contract_changed',
+        'The examples or their evidence changed while this evaluation was running, so nothing was recorded. Evaluate again.',
+      )
     await trx('evaluations').insert({
       id,
       fingerprint,
-      definition: JSON.stringify(draft.definition),
+      definition: JSON.stringify(recorded),
       requirements,
       passed,
       total: outcomes.length,
@@ -186,22 +273,8 @@ export async function evaluationDetail(
   id: string,
 ): Promise<EvaluationDetail> {
   const draft = await currentDraft(db)
-  const fingerprint =
-    draft?.fingerprint ??
-    (draft &&
-      (await db('evaluations').orderByRaw('rowid desc')).find((row) => {
-        const { name, supplementarySource, handoff } = JSON.parse(
-          row.definition,
-        )
-        return (
-          name === draft.choices.name &&
-          supplementarySource === draft.choices.supplementarySource &&
-          handoff === draft.choices.handoff
-        )
-      })?.fingerprint) ??
-    null
   const summary = (
-    await evaluationSummaries(db, fingerprint, await requirementsNow(db))
+    await evaluationSummaries(db, draft?.fingerprint ?? null)
   ).find((item) => item.id === id)
   if (!summary)
     throw new Refusal(404, 'no_evaluation', 'There is no such evaluation.')

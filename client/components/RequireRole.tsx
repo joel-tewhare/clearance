@@ -5,10 +5,16 @@ import { ChangeProblem } from './ui.tsx'
 
 /** Explains a mismatch early. The server is what actually enforces it. */
 export default function RequireRole({ needs }: { needs: Role }) {
-  const { data: session, isPending } = useSession()
+  const { data: session, error, isPending } = useSession()
   const takeRole = useTakeRole()
 
   if (isPending) return <p role="status">Checking who you are acting as…</p>
+  if (error)
+    return (
+      <p role="status">
+        Who you are acting as could not be read, so this page is not shown.
+      </p>
+    )
   if (!session) return null
   if (session.persona?.role === needs)
     return <Outlet key={session.persona.id} />

@@ -67,6 +67,7 @@ export function useTakeRole() {
 }
 
 export function useReset() {
+  const queryClient = useQueryClient()
   const replaceSession = useReplaceSession()
   const rereadSession = useRereadSession()
   const navigate = useNavigate()
@@ -76,12 +77,16 @@ export function useReset() {
   }
   const reset = useMutation({
     mutationFn: api.resetDemonstration,
+    onMutate: () =>
+      queryClient.getQueryData<SessionView>(['session'])?.demonstration,
     onSuccess: leave,
-    onError: async (error) => {
+    onError: async (error, _input, demonstration) => {
       if (api.wasRefused(error)) return
-      // A reset ends every session, so no active role means it happened.
+      // Only a changed demonstration shows that the reset happened. No active
+      // role does not: reset needs no role, and a request that never arrived
+      // leaves the demonstration as it was.
       const session = await rereadSession()
-      if (session && !session.persona) {
+      if (session && demonstration && session.demonstration !== demonstration) {
         reset.reset()
         await leave(session)
       }

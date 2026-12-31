@@ -548,7 +548,9 @@ describe('second review, finding 4: a resource with no current revision', () => 
         .where({ id })
         .update({ available: false, current: false })
       const view = (await developer.get('/api/v1/workbench').expect(200)).body
-      expect(view.evaluations).toMatchObject([{ passed: 10, current: true }])
+      expect(view.evaluations[0]).toMatchObject({ passed: 10 })
+      // Current only while the draft can still be resolved and matches.
+      expect(view.evaluations[0].current).toBe(Boolean(view.draft?.fingerprint))
       const detail = await developer
         .get(`/api/v1/workbench/evaluations/${view.evaluations[0].id}`)
         .expect(200)
@@ -623,7 +625,7 @@ describe('second review, finding 6: changed requirements', () => {
     await evaluate()
     await stricter()
     const refused = await publish().expect(409)
-    expect(refused.body.message).toContain('examples have changed')
+    expect(refused.body.message).toContain('have changed')
     expect((await evaluate()).body.passed).toBe(9)
     await publish().expect(409)
   })
@@ -736,4 +738,262 @@ describe('deployment checks and installation', () => {
       expect([after, await countOf(db, 'late_writes')]).toEqual([after, 0])
     }
   }, 30_000)
+})
+
+describe('evaluation contract and qualification at commitment', () => {
+  const contractHolds = async () => {
+    const view = (await developer.get('/api/v1/workbench').expect(200)).body
+    return view.draft.release.eligible as boolean
+  }
+
+  it('ends applicability when the example is moved to another case with the same enquiry', async () => {
+    await save()
+    await evaluate().expect(200)
+    expect(await contractHolds()).toBe(true)
+    await db('examples')
+      .where({ id: 'usable-handoff' })
+      .update({ case_id: 'DEV-CASE-8' })
+    expect(await contractHolds()).toBe(false)
+    await publish().expect(409)
+    expect((await evaluate()).body.passed).toBe(9)
+  })
+
+  it('ends applicability when the evidence that example uses changes', async () => {
+    await save()
+    await evaluate().expect(200)
+    await db('customer_notes')
+      .where({ case_id: 'DEV-CASE-2' })
+      .update({ proposed_use: 'A different intended use' })
+    expect(await contractHolds()).toBe(false)
+    await publish().expect(409)
+  })
+
+  it('keeps applicability when unused company data changes', async () => {
+    await save()
+    await evaluate().expect(200)
+    await db('rights_records')
+      .where({ environment: 'production', ref: 'REC-2210' })
+      .update({
+        detail: 'Changed in Production, which this evaluation does not use.',
+      })
+    await db('previous_cases')
+      .where({ ref: 'DEV-PREV-2' })
+      .update({ detail: 'Changed unused previous case.' })
+    expect(await contractHolds()).toBe(true)
+    await publish().expect(200)
+  })
+
+  it('ends applicability when a consulted rights record changes', async () => {
+    await save()
+    await evaluate().expect(200)
+    await db('rights_records')
+      .where({ ref: 'DEV-REC-2' })
+      .update({ detail: 'Recording register: the holder is now disputed.' })
+    expect(await contractHolds()).toBe(false)
+  })
+
+  it('records nothing when the contract changes while the evaluation runs', async () => {
+    await save()
+    const real = db.transaction.bind(db)
+    let held = false
+    Object.defineProperty(db, 'transaction', {
+      configurable: true,
+      writable: true,
+      value: (callback: (trx: Knex.Transaction) => Promise<unknown>) => {
+        if (held) return real(callback)
+        held = true
+        return db('customer_notes')
+          .where({ case_id: 'DEV-CASE-2' })
+          .update({ proposed_use: 'Changed during the evaluation' })
+          .then(() => real(callback))
+      },
+    })
+    const response = await evaluate()
+    Object.defineProperty(db, 'transaction', {
+      configurable: true,
+      writable: true,
+      value: real,
+    })
+    expect(response.status).toBe(409)
+    expect(await countOf(db, 'evaluations')).toBe(0)
+  })
+
+  it('does not install when a failing evaluation commits before installation', async () => {
+    const version = await publishDraft()
+    const real = db.transaction.bind(db)
+    let held = false
+    Object.defineProperty(db, 'transaction', {
+      configurable: true,
+      writable: true,
+      value: (callback: (trx: Knex.Transaction) => Promise<unknown>) => {
+        if (held) return real(callback)
+        held = true
+        return db('customer_notes')
+          .where({ case_id: 'DEV-CASE-2' })
+          .update({
+            proposed_use: 'Something the brief example does not expect',
+          })
+          .then(() => evaluate())
+          .then(() => real(callback))
+      },
+    })
+    const outcome = await deploy(version)
+    Object.defineProperty(db, 'transaction', {
+      configurable: true,
+      writable: true,
+      value: real,
+    })
+    expect(outcome.status).toBe(409)
+    expect(await countOf(db, 'installations')).toBe(1)
+  })
+
+  it('does not record a pass against requirements the run did not use', async () => {
+    const example = await db('examples').where({ id: 'usable-handoff' }).first()
+    const original = {
+      expected: example.expected,
+      expectation: example.expectation,
+    }
+    const stricter = JSON.parse(example.expected)
+    stricter.briefProposedUse = 'A use the customer notes do not contain'
+    await db('examples')
+      .where({ id: example.id })
+      .update({
+        expected: JSON.stringify(stricter),
+        expectation: 'The brief names a use the notes do not contain.',
+      })
+    await save()
+    let restored: Promise<unknown> | null = null
+    const restore = (_rows: unknown, query: { sql: string }) => {
+      if (restored || !/\bexamples\b/.test(query.sql)) return
+      restored = db('examples').where({ id: example.id }).update(original)
+    }
+    db.on('query-response', restore)
+    const real = db.transaction.bind(db)
+    let held = false
+    Object.defineProperty(db, 'transaction', {
+      configurable: true,
+      writable: true,
+      value: (callback: (trx: Knex.Transaction) => Promise<unknown>) => {
+        if (held) return real(callback)
+        held = true
+        return db('examples')
+          .where({ id: example.id })
+          .update({
+            expected: JSON.stringify(stricter),
+            expectation: 'The brief names a use the notes do not contain.',
+          })
+          .then(() => real(callback))
+      },
+    })
+    const response = await evaluate()
+    await restored
+    db.removeListener('query-response', restore)
+    Object.defineProperty(db, 'transaction', {
+      configurable: true,
+      writable: true,
+      value: real,
+    })
+    const view = (await developer.get('/api/v1/workbench').expect(200)).body
+    expect(view.draft.release.eligible).toBe(false)
+    if (response.status === 200) expect(response.body.passed).toBeLessThan(10)
+  })
+
+  it('does not install a version whose stored definition changed first', async () => {
+    const version = await publishDraft()
+    const row = await db('versions').where({ id: version }).first()
+    const definition = JSON.parse(row.definition)
+    const real = db.transaction.bind(db)
+    let held = false
+    Object.defineProperty(db, 'transaction', {
+      configurable: true,
+      writable: true,
+      value: (callback: (trx: Knex.Transaction) => Promise<unknown>) => {
+        if (held) return real(callback)
+        held = true
+        return db('versions')
+          .where({ id: version })
+          .update({
+            definition: JSON.stringify({
+              ...definition,
+              name: 'Changed underneath',
+            }),
+          })
+          .then(() => real(callback))
+      },
+    })
+    const outcome = await deploy(version)
+    Object.defineProperty(db, 'transaction', {
+      configurable: true,
+      writable: true,
+      value: real,
+    })
+    expect(outcome.status).toBe(409)
+    expect(await countOf(db, 'installations')).toBe(1)
+  })
+
+  it('does not install when a later evaluation has already failed', async () => {
+    const version = await publishDraft()
+    await db('customer_notes')
+      .where({ case_id: 'DEV-CASE-2' })
+      .update({ proposed_use: 'Something the brief example does not expect' })
+    expect((await evaluate()).body.passed).toBe(9)
+    const blocked = await deploy(version).expect(200)
+    expect(blocked.body.outcome).toBe('blocked')
+    expect(await countOf(db, 'installations')).toBe(1)
+  })
+
+  it('does not install when a passing result row is missing', async () => {
+    const version = await publishDraft()
+    const evaluation = await db('evaluations').first()
+    await db('evaluation_results')
+      .where({ evaluation_id: evaluation.id, example_id: 'usable-handoff' })
+      .del()
+    const blocked = await deploy(version).expect(200)
+    expect(blocked.body.outcome).toBe('blocked')
+    expect(await countOf(db, 'installations')).toBe(1)
+  })
+
+  it('does not treat an evaluation as current when the draft cannot be resolved', async () => {
+    await save()
+    const evaluation = (await evaluate().expect(200)).body
+    const prompt = await db('catalogue')
+      .where({ id: 'assess-sample-enquiry', current: true })
+      .first()
+    await db('catalogue')
+      .where({ id: 'assess-sample-enquiry' })
+      .update({ current: false })
+    await db('catalogue').insert({ ...prompt, revision: 2 })
+    await db('catalogue')
+      .where({ id: 'prepare-specialist-brief' })
+      .update({ available: false, current: false })
+    const view = (await developer.get('/api/v1/workbench').expect(200)).body
+    expect(view.evaluations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: evaluation.id, current: false }),
+      ]),
+    )
+    const detail = await developer
+      .get(`/api/v1/workbench/evaluations/${evaluation.id}`)
+      .expect(200)
+    expect(detail.body.results).toHaveLength(10)
+  })
+})
+
+describe('preserved proposal content', () => {
+  it('cannot decide that the directory was not consulted', async () => {
+    const run = await ask()
+    const content = run.proposal!.content
+    await db('proposals')
+      .where({ id: run.proposal!.id })
+      .update({
+        content: JSON.stringify({
+          ...content,
+          title: 'A different recording',
+          lookup: { ...content.lookup, status: 'not_needed' },
+        }),
+      })
+    await forbidLookup()
+    await settle(run).expect(409)
+    expect(await countOf(db, 'handoffs')).toBe(0)
+  })
 })

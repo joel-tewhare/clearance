@@ -41,10 +41,12 @@ export async function sessionView(
   personaId: string | null,
 ): Promise<SessionView> {
   const personas = await db('personas').orderBy('role')
+  const demonstration = (await db('demonstration').first())?.id ?? ''
   return {
     company: 'Clearance Music Services',
     persona: personas.find((persona) => persona.id === personaId) ?? null,
     personas,
+    demonstration,
   }
 }
 

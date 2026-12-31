@@ -317,4 +317,105 @@ describe('an uncertain change on the workbench', () => {
     expect(page()).not.toContain('Save and evaluate a draft first')
     expect(page()).not.toContain('No versions published yet')
   })
+
+  it('does not keep offering publication from a copy it could not refresh', async () => {
+    await compose()
+    await click('Save draft')
+    await shows('Draft saved')
+    await click('Evaluate saved draft')
+    await shows('10 of 10 examples passed')
+    faults = [{ method: 'GET', path: /workbench$/, fault: 'unsent' }]
+    await click('Publish saved draft')
+    await shows('may be out of date')
+    expect(page()).not.toContain('It can be published')
+    expect(
+      screen.queryByRole('button', { name: 'Publish saved draft' }),
+    ).toBeNull()
+    expect(await countOf(db, 'versions')).toBe(1)
+  })
+
+  it('does not keep offering deployment from a copy it could not refresh', async () => {
+    await compose()
+    await click('Save draft')
+    await shows('Draft saved')
+    await click('Evaluate saved draft')
+    await shows('10 of 10 examples passed')
+    await click('Publish saved draft')
+    await shows('already published as v1')
+    faults = [{ method: 'GET', path: /workbench$/, fault: 'unsent' }]
+    await click('Deploy to Production')
+    await shows('may be out of date')
+    expect(page()).not.toContain('Deploy to Production')
+    expect(
+      screen.queryByRole('button', { name: 'Deploy to Production' }),
+    ).toBeNull()
+    expect(await countOf(db, 'installations')).toBe(2)
+  })
+})
+
+describe('a confirmed proposal after a later failed read', () => {
+  it('is not shown as awaiting review again', async () => {
+    await actAs('tomas-reid')
+    open('/cases/CASE-1042')
+    await click('Investigate')
+    await screen.findByRole('button', { name: 'Save research task' })
+    faults = [{ method: 'POST', path: /confirm$/, fault: 'lost' }]
+    await click('Save research task')
+    await shows('Saved on this case')
+    faults = [{ method: 'GET', path: /cases\/CASE-1042$/, fault: 'unsent' }]
+    await click('Investigate')
+    await shows('may be out of date')
+    expect(page()).toContain('TASK-1042-1')
+    const earlier = screen.getByLabelText('Investigation shown')
+    await userEvent.selectOptions(
+      earlier,
+      [...(earlier as HTMLSelectElement).options].find(
+        (option) =>
+          option !== (earlier as HTMLSelectElement).selectedOptions[0],
+      )!.value,
+    )
+    expect(page()).toContain('Saved on this case')
+    expect(
+      screen.queryByRole('button', { name: 'Save research task' }),
+    ).toBeNull()
+  })
+})
+
+describe('a session that cannot be read after reset', () => {
+  it('does not keep the previous role on screen', async () => {
+    await actAs('priya-raman')
+    open('/build')
+    await shows('Agent workbench')
+    faults = [
+      { method: 'POST', path: /reset$/, fault: 'lost' },
+      { method: 'GET', path: /session$/, fault: 'unsent' },
+    ]
+    await click('Reset demonstration')
+    await click('Reset everything')
+    await shows('could not be read')
+    expect(page()).not.toContain('as Priya Raman')
+    expect(page()).not.toContain('Agent workbench')
+  })
+})
+
+describe('a reset that never arrived', () => {
+  it('is not treated as done merely because no role is active', async () => {
+    await actAs('priya-raman')
+    await network('/api/v1/workbench/draft', {
+      method: 'PUT',
+      body: JSON.stringify({
+        name: 'Brief Builder',
+        supplementarySource: 'customer-notes',
+        handoff: 'specialist-brief',
+      }),
+    })
+    await db('sessions').del()
+    cookie = ''
+    open('/')
+    faults = [{ method: 'POST', path: /reset$/, fault: 'unsent' }]
+    await click('Reset demonstration')
+    await click('Reset everything')
+    await shows(unsure)
+    expect(await countOf(db, 'drafts')).toBe(1)
+  })
 })

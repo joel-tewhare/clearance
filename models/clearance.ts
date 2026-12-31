@@ -20,6 +20,8 @@ export interface SessionView {
   company: string
   persona: Persona | null
   personas: Persona[]
+  /** Changes when the demonstration is reset. */
+  demonstration: string
 }
 
 export interface EvidenceItem {

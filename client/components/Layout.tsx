@@ -14,8 +14,10 @@ export default function Layout() {
   const reset = useReset()
   const dialog = useRef<HTMLDialogElement>(null)
 
-  const persona = session?.persona
-  const other = persona && session.personas.find((p) => p.role !== persona.role)
+  // A session that cannot be read is not the role last seen.
+  const persona = error ? undefined : session?.persona
+  const other =
+    persona && session?.personas.find((p) => p.role !== persona.role)
   const band =
     persona?.environment === 'development'
       ? 'bg-development'
@@ -111,11 +113,10 @@ export default function Layout() {
             type="button"
             className="btn btn-primary"
             disabled={reset.isPending}
-            onClick={() =>
-              reset.mutate(undefined, {
-                onSettled: () => dialog.current?.close(),
-              })
-            }
+            onClick={() => {
+              dialog.current?.close()
+              reset.mutate()
+            }}
           >
             Reset everything
           </button>

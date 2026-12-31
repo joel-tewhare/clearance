@@ -135,8 +135,12 @@ async function findProposal(db: Knex, actor: Actor, id: string) {
   return row
 }
 
-/** Returns why the reviewed proposal can no longer be saved, or null. */
-async function whatChanged(
+/**
+ * The content confirmation may save, taken from the run and the checked
+ * response. Preserved proposal content is compared with that, and is not
+ * itself the record.
+ */
+async function reviewedProposal(
   db: Knex,
   actor: Actor,
   proposal: {
@@ -147,9 +151,9 @@ async function whatChanged(
     content: string
     evidence_hash: string
   },
-): Promise<string | null> {
+): Promise<{ reason: string } | { content: HandoffContent }> {
   const kase = await findCase(db, actor.environment, proposal.case_id)
-  if (kase.status !== 'open') return 'The case is no longer open.'
+  if (kase.status !== 'open') return { reason: 'The case is no longer open.' }
 
   const installation = await db('installations')
     .where({
@@ -159,23 +163,27 @@ async function whatChanged(
     })
     .first()
   if (!installation)
-    return 'The agent that prepared this has since been replaced.'
+    return { reason: 'The agent that prepared this has since been replaced.' }
   const definition = JSON.parse(installation.definition)
 
   // The directory is not asked again, so an outage does not undo a retrieved
-  // lead. Withdrawn permission does, for work that consulted it.
-  const { lookup }: HandoffContent = JSON.parse(proposal.content)
+  // lead. Withdrawn permission does, for work that consulted it. Whether it
+  // was consulted comes from the run, not from preserved proposal content.
+  const run = await db('runs').where({ id: proposal.run_id }).first()
+  const trace = JSON.parse(run.result)
   const irrelevant = ['operation', 'connection']
-  if (lookup.status === 'not_needed') irrelevant.push('permission')
+  if (trace.lookup?.status === 'not_needed') irrelevant.push('permission')
   const blocked = (
     await checkReadiness(db, definition, actor.environment)
   ).find((check) => !check.passed && !irrelevant.includes(check.stage))
-  if (blocked) return blocked.detail
+  if (blocked) return { reason: blocked.detail }
   if (
     fingerprintOf(await loadDefinition(db, definition)) !==
     installation.fingerprint
   )
-    return 'The installed agent no longer matches what was deployed.'
+    return {
+      reason: 'The installed agent no longer matches what was deployed.',
+    }
 
   const evidence = await retrieveEvidence(
     db,
@@ -185,34 +193,40 @@ async function whatChanged(
     kase.id,
   )
   if (evidenceHash(kase, evidence) !== proposal.evidence_hash)
-    return 'The evidence behind this proposal has changed since you reviewed it.'
+    return {
+      reason:
+        'The evidence behind this proposal has changed since you reviewed it.',
+    }
 
   // Kept is not the same as acceptable: the stored response must still pass
-  // the current checks, and the proposal must be what that response supports.
-  const run = await db('runs').where({ id: proposal.run_id }).first()
-  const trace = JSON.parse(run.result)
+  // the current checks, and the proposal must be what that response and run
+  // support. The title and the lookup come from the case and the run.
   const checked = checkResponse(trace.response ?? '', {
     evidence: trace.evidence,
     lookup: trace.lookup?.status,
     permittedAction: (await loadDefinition(db, definition)).workflow.action,
   })
-  const supported = checked.response && {
-    recording: { right: 'recording', ...checked.response.recording },
-    composition: { right: 'composition', ...checked.response.composition },
-    leads: checked.response.leads,
-    proposedUse: checked.response.proposedUse,
-    openQuestions: checked.response.openQuestions.map(
-      (code) => questionText[code],
-    ),
-  }
-  const { recording, composition, leads, proposedUse, openQuestions } =
-    JSON.parse(proposal.content)
+  const kind = (await loadDefinition(db, definition)).workflow.handoff
+  const supported = checked.response &&
+    trace.lookup && {
+      title: `${kind === 'research-task' ? 'Establish the missing ownership of' : 'Brief for'} “${kase.title}” by ${kase.artist}`,
+      recording: { right: 'recording', ...checked.response.recording },
+      composition: { right: 'composition', ...checked.response.composition },
+      leads: checked.response.leads,
+      proposedUse: checked.response.proposedUse,
+      openQuestions: checked.response.openQuestions.map(
+        (code) => questionText[code],
+      ),
+      lookup: trace.lookup,
+    }
   return supported &&
-    proposal.kind === (await loadDefinition(db, definition)).workflow.handoff &&
-    hashOf({ recording, composition, leads, proposedUse, openQuestions }) ===
-      hashOf(supported)
-    ? null
-    : 'This proposal no longer meets the checks a response must pass.'
+    proposal.kind === kind &&
+    hashOf(JSON.parse(proposal.content)) === hashOf(supported)
+    ? { content: supported }
+    : {
+        reason:
+          'This proposal no longer meets the checks a response must pass.',
+      }
 }
 
 export async function confirmProposal(
@@ -240,20 +254,20 @@ export async function confirmProposal(
           'This proposal is out of date. Investigate again to review a current one.',
         )
 
-      const changed = await whatChanged(trx, actor, proposal)
+      const reviewed = await reviewedProposal(trx, actor, proposal)
       const event = {
         environment: actor.environment,
         personaId: actor.id,
         caseId: proposal.case_id,
       }
-      if (changed) {
+      if ('reason' in reviewed) {
         await trx('proposals').where({ id }).update({ status: 'stale' })
         await recordEvent(trx, {
           ...event,
           kind: 'confirmation_stale',
-          summary: `Not saved: ${changed}`,
+          summary: `Not saved: ${reviewed.reason}`,
         })
-        return { stale: changed }
+        return { stale: reviewed.reason }
       }
 
       const saved = await trx('handoffs')
@@ -269,7 +283,7 @@ export async function confirmProposal(
         case_id: proposal.case_id,
         persona_id: actor.id,
         kind: proposal.kind,
-        content: proposal.content,
+        content: JSON.stringify(reviewed.content),
         created_at: new Date().toISOString(),
       })
       await trx('proposals').where({ id }).update({ status: 'confirmed' })

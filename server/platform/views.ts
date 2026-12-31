@@ -14,6 +14,7 @@ import type {
   SavedHandoff,
   VersionView,
 } from '../../models/clearance.ts'
+import { contractOf } from './evaluation.ts'
 import { findCase } from './evidence.ts'
 
 const newestFirst = 'rowid desc'
@@ -213,20 +214,24 @@ export async function companyResources(db: Knex) {
 export async function evaluationSummaries(
   db: Knex,
   currentFingerprint: string | null,
-  requirements: string | null = null,
 ): Promise<EvaluationSummary[]> {
   const rows = await db('evaluations').orderByRaw(newestFirst)
-  return rows.map((row) => ({
-    ...choicesOf(row.definition),
-    id: row.id,
-    fingerprint: row.fingerprint,
-    current: row.fingerprint === currentFingerprint,
-    requirementsCurrent:
-      requirements === null || row.requirements === requirements,
-    passed: row.passed,
-    total: row.total,
-    createdAt: row.created_at,
-  }))
+  const summaries: EvaluationSummary[] = []
+  for (const row of rows) {
+    const contract = await contractOf(db, row.definition)
+    summaries.push({
+      ...choicesOf(row.definition),
+      id: row.id,
+      fingerprint: row.fingerprint,
+      current:
+        currentFingerprint !== null && row.fingerprint === currentFingerprint,
+      requirementsCurrent: contract !== null && row.requirements === contract,
+      passed: row.passed,
+      total: row.total,
+      createdAt: row.created_at,
+    })
+  }
+  return summaries
 }
 
 export async function publishedVersions(db: Knex): Promise<VersionView[]> {

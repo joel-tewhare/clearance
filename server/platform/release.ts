@@ -14,7 +14,7 @@ import {
   loadDefinition,
 } from './definitions.ts'
 import { Actor, inDemonstration, RESET } from './demonstration.ts'
-import { requirementsNow } from './evaluation.ts'
+import { contractOf, evaluationContract } from './evaluation.ts'
 import { CurrentDraft, currentDraft, usableDraft } from './draft.ts'
 import { recordEvent } from './events.ts'
 import { Refusal } from './refusal.ts'
@@ -73,9 +73,9 @@ async function releaseState(
     return no(
       'This exact draft has not been evaluated. Results for an earlier definition do not count.',
     )
-  if (evaluation.requirements !== (await requirementsNow(db)))
+  if (evaluation.requirements !== (await evaluationContract(db, definition)))
     return no(
-      'The required examples have changed since this draft was evaluated. Evaluate it again.',
+      'The examples or the evidence behind them have changed since this draft was evaluated. Evaluate it again.',
     )
   if (passed !== required)
     return no(
@@ -89,25 +89,6 @@ async function releaseState(
     publishedVersion: null,
     evaluationId: evaluation.id,
   }
-}
-
-/**
- * The draft's fingerprint or, when a resource it needs is no longer offered,
- * the fingerprint its latest evaluation recorded for the same choices, so that
- * earlier results are still shown as describing this draft.
- */
-async function draftFingerprint(db: Knex, draft: CurrentDraft | null) {
-  if (!draft || draft.fingerprint) return draft?.fingerprint ?? null
-  const rows = await db('evaluations').orderByRaw('rowid desc')
-  const same = rows.find((row) => {
-    const { name, supplementarySource, handoff } = JSON.parse(row.definition)
-    return (
-      name === draft.choices.name &&
-      supplementarySource === draft.choices.supplementarySource &&
-      handoff === draft.choices.handoff
-    )
-  })
-  return same?.fingerprint ?? null
 }
 
 export async function workbenchView(db: Knex): Promise<WorkbenchView> {
@@ -140,11 +121,7 @@ export async function workbenchView(db: Knex): Promise<WorkbenchView> {
   return {
     ...(await companyResources(db)),
     draft: view,
-    evaluations: await evaluationSummaries(
-      db,
-      await draftFingerprint(db, draft),
-      await requirementsNow(db),
-    ),
+    evaluations: await evaluationSummaries(db, draft?.fingerprint ?? null),
     versions: await publishedVersions(db),
     installations: await installationsIn(db, target),
     deployments: await deploymentRecord(db),
@@ -211,6 +188,36 @@ async function publish(db: Knex, actor: Actor): Promise<VersionView> {
   return version
 }
 
+/**
+ * The latest evaluation of this exact definition qualifies it only when every
+ * current required example has a passing result and the contract recorded is
+ * the contract in force now.
+ */
+async function qualificationOf(
+  db: Knex,
+  version: { fingerprint: string; definition: string },
+) {
+  const latest = await db('evaluations')
+    .where({ fingerprint: version.fingerprint })
+    .orderByRaw('rowid desc')
+    .first()
+  const examples: string[] = await db('examples').pluck('id')
+  const met: string[] = latest
+    ? await db('evaluation_results')
+        .where({ evaluation_id: latest.id, passed: true })
+        .pluck('example_id')
+    : []
+  const qualified =
+    latest !== undefined && examples.every((id) => met.includes(id))
+  const contract = await contractOf(db, version.definition)
+  return {
+    latest,
+    qualified,
+    applicable:
+      qualified && contract !== null && latest.requirements === contract,
+  }
+}
+
 /** True only if the stored definition still is what was evaluated. */
 async function isIntact(
   db: Knex,
@@ -246,15 +253,9 @@ async function deploy(
 
   const definition: AgentDefinition = JSON.parse(version.definition)
   const intact = await isIntact(db, version)
-  // The evaluation that qualified publication, or a later one of the same
-  // definition, must have passed the requirements in force now.
-  const latest = await db('evaluations')
-    .where({ fingerprint: version.fingerprint })
-    .orderByRaw('rowid desc')
-    .first()
-  const requirements = await requirementsNow(db)
-  const qualified = latest !== undefined && latest.passed === latest.total
-  const applicable = qualified && latest.requirements === requirements
+  const qualification = await qualificationOf(db, version)
+  const applicable = qualification.applicable
+  const latest = qualification.latest
   const checks: CheckResult[] = [
     {
       stage: 'version',
@@ -269,9 +270,9 @@ async function deploy(
       label: 'Evaluation',
       passed: applicable,
       detail: applicable
-        ? `All ${latest.total} examples passed for this exact definition.`
-        : qualified
-          ? 'The required examples have changed since this version was evaluated. Evaluate the definition again.'
+        ? `All ${latest?.total} examples passed for this exact definition.`
+        : qualification.qualified
+          ? 'The examples or the evidence behind them have changed since this version was evaluated. Evaluate the definition again.'
           : 'There is no passing evaluation for this exact definition.',
     },
     {
@@ -318,11 +319,16 @@ async function deploy(
     try {
       await inDemonstration(db, actor, async (trx) => {
         // Checked again as it installs, not only when the request arrived.
+        const stored = await trx('versions').where({ id: version.id }).first()
+        const again = stored && (await qualificationOf(trx, stored))
         const since = [
-          ...((await isIntact(trx, version)) === intact ? [] : ['version']),
-          ...((await requirementsNow(trx)) === requirements
-            ? []
-            : ['evaluation']),
+          ...(!stored ||
+          stored.definition !== version.definition ||
+          stored.fingerprint !== version.fingerprint ||
+          (await isIntact(trx, stored)) !== intact
+            ? ['version']
+            : []),
+          ...(!again?.applicable ? ['evaluation'] : []),
           ...(await checkReadiness(trx, definition, target)).flatMap(
             (check, at) =>
               check.passed ===
@@ -352,8 +358,8 @@ async function deploy(
           id: installationId,
           version_id: version.id,
           version_label: `v${version.number}`,
-          fingerprint: version.fingerprint,
-          definition: version.definition,
+          fingerprint: stored.fingerprint,
+          definition: stored.definition,
           installed_at: new Date().toISOString(),
         })
         const active = await trx('installations').where(slot)

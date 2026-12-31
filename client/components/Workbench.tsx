@@ -37,10 +37,18 @@ export default function Workbench() {
       <Problem title="The workbench is unavailable" detail={error.message} />
     )
   if (!data) return <p role="status">Loading the workbench…</p>
+  // The last copy is not current, so it is not shown and nothing on it can be
+  // acted on until the workbench can be read again.
+  if (error)
+    return (
+      <>
+        <h1>Agent workbench</h1>
+        <OutOfDate />
+      </>
+    )
 
   return (
     <>
-      {error && <OutOfDate />}
       <h1>Agent workbench</h1>
       <section className="panel max-w-prose space-y-2" aria-labelledby="need">
         <p className="text-sm text-muted">Request from {data.need.requester}</p>

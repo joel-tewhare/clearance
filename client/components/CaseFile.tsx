@@ -31,37 +31,39 @@ const runState = (run: RunView) =>
 
 export default function CaseFile() {
   const { id = '' } = useParams()
-  const { data, error, isFetching } = useQuery({
+  const { data, error, dataUpdatedAt } = useQuery({
     queryKey: ['case', id],
     queryFn: () => api.getCase(id),
   })
   // What the server returned for a change the case could not then be reread
-  // for. It stands in until the case is read again.
+  // for. Each result stands in only until a later successful read.
   const [returned, setReturned] = useState<{
-    runs: RunView[]
-    saved: SavedHandoff[]
+    runs: { run: RunView; at: number }[]
+    saved: { item: SavedHandoff; at: number }[]
   }>({ runs: [], saved: [] })
   const file = useMemo(() => {
-    if (!data || (!error && !isFetching)) return data
+    if (!data) return data
+    const runsHeld = returned.runs.filter((item) => item.at > dataUpdatedAt)
+    const savedHeld = returned.saved.filter((item) => item.at > dataUpdatedAt)
+    if (runsHeld.length === 0 && savedHeld.length === 0) return data
+    const held = runsHeld.map((item) => item.run)
     const runs = [
-      ...returned.runs.filter(
-        (run) => !data.runs.some((known) => known.id === run.id),
-      ),
+      ...held.filter((run) => !data.runs.some((known) => known.id === run.id)),
       ...data.runs,
     ]
     return {
       ...data,
-      runs: runs.map(
-        (run) => returned.runs.find((r) => r.id === run.id) ?? run,
-      ),
+      runs: runs.map((run) => held.find((item) => item.id === run.id) ?? run),
       savedWork: [
         ...data.savedWork,
-        ...returned.saved.filter(
-          (item) => !data.savedWork.some((known) => known.id === item.id),
-        ),
+        ...savedHeld
+          .map((item) => item.item)
+          .filter(
+            (item) => !data.savedWork.some((known) => known.id === item.id),
+          ),
       ],
     }
-  }, [data, error, isFetching, returned])
+  }, [data, dataUpdatedAt, returned])
 
   if (error && (!data || api.wasRefused(error)))
     return <Problem title="This case is unavailable" detail={error.message} />
@@ -73,12 +75,21 @@ export default function CaseFile() {
         key={file.id}
         file={file}
         current={!error}
-        onReturned={(run, saved) =>
+        onReturned={(run, saved) => {
+          const at = Date.now()
           setReturned((known) => ({
-            runs: [run, ...known.runs.filter((r) => r.id !== run.id)],
-            saved: saved ? [...known.saved, saved] : known.saved,
+            runs: [
+              { run, at },
+              ...known.runs.filter((item) => item.run.id !== run.id),
+            ],
+            saved: saved
+              ? [
+                  { item: saved, at },
+                  ...known.saved.filter((item) => item.item.id !== saved.id),
+                ]
+              : known.saved,
           }))
-        }
+        }}
       />
     </>
   )
@@ -101,8 +112,14 @@ function OpenCase({
 
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: ['case', file.id] })
+  // How many investigations the case showed when this attempt began. A later
+  // successful read that contains a new one has shown the outcome.
+  const [runsBefore, setRunsBefore] = useState(0)
   const investigate = useMutation({
     mutationFn: api.investigate,
+    onMutate: () => {
+      setRunsBefore(file.runs.length)
+    },
     onSettled: async (run) => {
       await refresh()
       if (run) {
@@ -199,7 +216,7 @@ function OpenCase({
         </button>
       </form>
 
-      {investigate.error && (
+      {investigate.error && (!current || file.runs.length <= runsBefore) && (
         <ChangeProblem
           error={investigate.error}
           refused="The investigation did not run"
@@ -220,7 +237,8 @@ function OpenCase({
             {file.runs.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.agentName} {item.agentVersion},{' '}
-                {formatTime(item.createdAt)}: {runState(item)}
+                {formatTime(item.createdAt)}
+                {current ? `: ${runState(item)}` : ''}
               </option>
             ))}
           </select>
@@ -275,7 +293,7 @@ function OpenCase({
         </section>
         <section className="panel" aria-labelledby="history-title">
           <h2 id="history-title">Case history</h2>
-          {file.history.length === 0 && (
+          {file.history.length === 0 && current && (
             <p className="mt-2 text-muted">No activity yet.</p>
           )}
           <ol className="mt-2 space-y-3 text-sm">
