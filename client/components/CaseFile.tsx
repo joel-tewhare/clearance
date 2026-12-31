@@ -142,8 +142,8 @@ function OpenCase({
   const pending = run?.proposal?.status === 'pending'
   const savedFirst = file.savedWork.length > 0
   const savedAndHistory = (
-    <div className="grid gap-5 lg:grid-cols-[3fr_2fr]">
-      <section className="panel" aria-labelledby="saved-title">
+    <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
+      <section className="record" aria-labelledby="saved-title">
         <h2 id="saved-title">Work saved on this case</h2>
         {file.savedWork.length === 0 && current && (
           <p className="mt-2 text-muted">
@@ -155,7 +155,8 @@ function OpenCase({
             <li key={item.id} id={item.reference} className="py-4">
               <h3>{item.content.title}</h3>
               <p className="mb-3 text-sm text-muted">
-                {handoffLabel[item.kind]} {item.reference}, prepared by{' '}
+                {handoffLabel[item.kind]}{' '}
+                <span className="id">{item.reference}</span>, prepared by{' '}
                 {item.agentName} {operationalVersion(item.agentVersion)},
                 confirmed by {item.createdBy} on {formatTime(item.createdAt)}
               </p>
@@ -176,7 +177,7 @@ function OpenCase({
           ))}
         </ul>
       </section>
-      <section className="panel" aria-labelledby="history-title">
+      <section className="record" aria-labelledby="history-title">
         <h2 id="history-title">Case history</h2>
         {file.history.length === 0 && current && (
           <p className="mt-2 text-muted">No activity yet.</p>
@@ -200,102 +201,24 @@ function OpenCase({
   }
 
   return (
-    <>
-      <div>
-        <Link className="link text-sm" to="/cases">
-          All enquiries
-        </Link>
-        <h1 className="mt-2">
-          {file.title} by {file.artist}
-        </h1>
-        <p className="text-muted">
-          {file.id}, for {file.customer}, received {formatTime(file.receivedAt)}
-        </p>
-        <p className="mt-2 font-medium text-unresolved">
-          Permission to sample: not granted. Nothing on this page can grant it.
-        </p>
-      </div>
-
-      {pending && run && (
-        <Investigation
-          file={file}
-          run={run}
-          current={current}
-          onSelect={setRunId}
-          onSettled={refresh}
-          onReturned={onReturned}
-        />
-      )}
-
-      {savedFirst && savedAndHistory}
-
-      <form className="panel space-y-4" onSubmit={submit}>
+    <div className="workspace">
+      <CaseIndex currentId={file.id} />
+      <div className="dossier">
         <div>
-          <label htmlFor="enquiry" className="font-semibold">
-            Enquiry
-          </label>
-          <textarea
-            id="enquiry"
-            className="field mt-1"
-            rows={2}
-            maxLength={500}
-            aria-describedby="enquiry-help"
-            value={enquiry}
-            onChange={(event) => setEnquiry(event.target.value)}
-          />
-          <p id="enquiry-help" className="mt-1 text-sm text-muted">
-            Use this form: “Can we sample <em>title</em> by <em>artist</em>?”
-            Include both the recording title and the artist.
+          <h1>
+            {file.title} by {file.artist}
+          </h1>
+          <p className="id text-muted">
+            {file.id}, for {file.customer}, received{' '}
+            {formatTime(file.receivedAt)}
+          </p>
+          <p className="mt-2 font-medium text-unresolved">
+            Permission to sample: not granted. Nothing on this page can grant
+            it.
           </p>
         </div>
-        <fieldset>
-          <legend className="font-semibold">Agent</legend>
-          <div className="mt-1 grid gap-3 sm:grid-cols-2">
-            {file.agents.map((item) => (
-              <label
-                key={item.id}
-                className="choice has-[:checked]:border-production has-[:checked]:ring-1 has-[:checked]:ring-production"
-              >
-                <input
-                  type="radio"
-                  name="agent"
-                  className="mt-1"
-                  checked={item.id === agent?.id}
-                  onChange={() => setAgentId(item.id)}
-                />
-                <span>
-                  <span className="font-medium">{item.name}</span>{' '}
-                  <span className="text-sm text-muted">
-                    {operationalVersion(item.versionLabel)}
-                  </span>
-                  <span className="block text-sm">
-                    Consults{' '}
-                    {sourceLabel[item.supplementarySource].toLowerCase()},
-                    prepares a {handoffLabel[item.handoff].toLowerCase()}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <button
-          type="submit"
-          className="btn btn-primary"
-          disabled={investigate.isPending || !agent}
-        >
-          {investigate.isPending ? 'Investigating…' : 'Investigate'}
-        </button>
-      </form>
 
-      {investigate.error && (!current || file.runs.length <= runsBefore) && (
-        <ChangeProblem
-          error={investigate.error}
-          refused="The investigation did not run"
-        />
-      )}
-
-      {!pending &&
-        (run ? (
+        {pending && run && (
           <Investigation
             file={file}
             run={run}
@@ -304,31 +227,139 @@ function OpenCase({
             onSettled={refresh}
             onReturned={onReturned}
           />
-        ) : (
-          current && <p>No agent has investigated this enquiry yet.</p>
-        ))}
+        )}
 
-      {!savedFirst && savedAndHistory}
+        {savedFirst && savedAndHistory}
 
-      <EngineeringNotes label="Engineering notes for this case">
-        <p>
-          The case file is the operational record. An investigation can propose
-          work. Only a confirmed save changes the case. Permission is never
-          granted here.
-        </p>
-        <p>
-          Inspired by a model-driven case record with a separate approval step:
-          the agent prepares work, and a person confirms it. This is a local
-          demonstration, not a Microsoft product.
-        </p>
-        {file.agents.map((item) => (
-          <p key={item.id}>
-            {item.name}: stored version label {item.versionLabel}, definition{' '}
-            {item.fingerprint.slice(0, 12)}.
+        <form className="record space-y-4" onSubmit={submit}>
+          <div>
+            <label htmlFor="enquiry" className="font-semibold">
+              Enquiry
+            </label>
+            <textarea
+              id="enquiry"
+              className="field mt-1"
+              rows={2}
+              maxLength={500}
+              aria-describedby="enquiry-help"
+              value={enquiry}
+              onChange={(event) => setEnquiry(event.target.value)}
+            />
+            <p id="enquiry-help" className="mt-1 text-sm text-muted">
+              Use this form: “Can we sample <em>title</em> by <em>artist</em>?”
+              Include both the recording title and the artist.
+            </p>
+          </div>
+          <fieldset>
+            <legend className="font-semibold">Agent</legend>
+            <div className="mt-1">
+              {file.agents.map((item) => (
+                <label key={item.id} className="choice choice-production">
+                  <input
+                    type="radio"
+                    name="agent"
+                    className="mt-1"
+                    checked={item.id === agent?.id}
+                    onChange={() => setAgentId(item.id)}
+                  />
+                  <span>
+                    <span className="font-medium">{item.name}</span>{' '}
+                    <span className="text-sm text-muted">
+                      {operationalVersion(item.versionLabel)}
+                    </span>
+                    <span className="block text-sm">
+                      Consults{' '}
+                      {sourceLabel[item.supplementarySource].toLowerCase()},
+                      prepares a {handoffLabel[item.handoff].toLowerCase()}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={investigate.isPending || !agent}
+          >
+            {investigate.isPending ? 'Investigating…' : 'Investigate'}
+          </button>
+        </form>
+
+        {investigate.error && (!current || file.runs.length <= runsBefore) && (
+          <ChangeProblem
+            error={investigate.error}
+            refused="The investigation did not run"
+          />
+        )}
+
+        {!pending &&
+          (run ? (
+            <Investigation
+              file={file}
+              run={run}
+              current={current}
+              onSelect={setRunId}
+              onSettled={refresh}
+              onReturned={onReturned}
+            />
+          ) : (
+            current && <p>No agent has investigated this enquiry yet.</p>
+          ))}
+
+        {!savedFirst && savedAndHistory}
+
+        <div className="record">
+          <EngineeringNotes label="Engineering notes for this case">
+            <p>
+              The case file is the operational record. An investigation can
+              propose work. Only a confirmed save changes the case. Permission
+              is never granted here.
+            </p>
+            <p>
+              Inspired by a model-driven case record with a separate approval
+              step: the agent prepares work, and a person confirms it. This is a
+              local demonstration, not a Microsoft product.
+            </p>
+            {file.agents.map((item) => (
+              <p key={item.id}>
+                {item.name}: stored version label {item.versionLabel},
+                definition {item.fingerprint.slice(0, 12)}.
+              </p>
+            ))}
+          </EngineeringNotes>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function CaseIndex({ currentId }: { currentId: string }) {
+  const { data: cases } = useQuery({
+    queryKey: ['cases'],
+    queryFn: api.getCases,
+  })
+
+  return (
+    <nav className="index" aria-label="Open enquiries">
+      <p className="id text-muted">Open enquiries</p>
+      <Link className="link mt-2 text-sm" to="/cases">
+        All enquiries
+      </Link>
+      {cases?.map((item) =>
+        item.id === currentId ? (
+          <p key={item.id} className="index-current">
+            <span className="id">{item.id}</span>
+            {item.title}
           </p>
-        ))}
-      </EngineeringNotes>
-    </>
+        ) : (
+          <Link key={item.id} className="link" to={`/cases/${item.id}`}>
+            <span className="id">{item.id}</span>
+            {item.title}
+          </Link>
+        ),
+      )}
+    </nav>
   )
 }
 

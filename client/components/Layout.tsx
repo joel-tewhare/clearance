@@ -18,37 +18,31 @@ export default function Layout() {
   const persona = error ? undefined : session?.persona
   const other =
     persona && session?.personas.find((p) => p.role !== persona.role)
-  const band =
+  const stamp =
     persona?.environment === 'development'
-      ? 'bg-development'
+      ? 'text-development'
       : persona?.environment === 'production'
-        ? 'bg-production'
-        : 'bg-ink'
+        ? 'text-production'
+        : 'text-ink'
   const changeError = takeRole.error ?? reset.error
 
   return (
     <>
-      <header className={`${band} text-white`}>
-        <div className="mx-auto max-w-6xl px-4 py-3">
+      <header className="border-b border-line bg-page">
+        <div className="mx-auto max-w-register px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <Link
-              to="/"
-              className="font-semibold tracking-tight focus-visible:outline-white"
-            >
+            <Link to="/" className="font-semibold tracking-tight">
               Clearance Music Services
             </Link>
             {persona && (
               <nav className="flex flex-wrap items-center gap-1">
-                <Link
-                  className="nav-link focus-visible:outline-white"
-                  to={homeFor[persona.role]}
-                >
+                <Link className="nav-link" to={homeFor[persona.role]}>
                   {persona.role === 'developer' ? 'Workbench' : 'Cases'}
                 </Link>
                 {other && (
                   <button
                     type="button"
-                    className="nav-link focus-visible:outline-white"
+                    className="nav-link"
                     disabled={takeRole.isPending}
                     onClick={() => takeRole.mutate(other.id)}
                   >
@@ -59,17 +53,17 @@ export default function Layout() {
             )}
           </div>
           {persona && (
-            <p className="mt-1 text-sm text-white/90">
-              <span className="font-semibold capitalize">
-                {persona.environment}
-              </span>{' '}
-              environment, as {persona.name}, {persona.title.toLowerCase()}
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+              <span className={`stamp ${stamp}`}>{persona.environment}</span>
+              <span>
+                environment, as {persona.name}, {persona.title.toLowerCase()}
+              </span>
             </p>
           )}
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-5 px-4 py-6">
+      <main className="mx-auto max-w-register px-4 py-6">
         {error ? (
           <Problem title="That did not work" detail={error.message} />
         ) : (
@@ -80,7 +74,7 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-5 text-sm text-muted">
+      <footer className="mx-auto flex max-w-register flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-5 text-sm text-muted">
         <p className="max-w-prose">
           A local demonstration. The company, its records and its “Production”
           environment are fictional. AI responses, the rights-holder directory
@@ -98,7 +92,7 @@ export default function Layout() {
       <dialog
         ref={dialog}
         aria-labelledby="reset-title"
-        className="max-w-md rounded-lg p-6 backdrop:bg-ink/60"
+        className="max-w-md bg-surface p-6 backdrop:bg-ink/60"
       >
         <h2 id="reset-title">Reset the demonstration?</h2>
         <p className="mt-2">

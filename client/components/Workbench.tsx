@@ -55,33 +55,56 @@ export default function Workbench() {
     )
 
   return (
-    <>
-      <h1>Agent workbench</h1>
-      <section className="panel space-y-2" aria-labelledby="need">
-        <p className="text-sm text-muted">Request from {data.need.requester}</p>
-        <h2 id="need">{data.need.title}</h2>
-        <p className="max-w-prose">{data.need.detail}</p>
-      </section>
-      <Compose
-        view={data}
-        current={!error}
-        attempt={attempt}
-        onSaved={refresh}
-        onUnsaved={setUnsaved}
-      />
-      <EvaluationPanel
-        view={data}
-        attempt={attempt}
-        unsaved={unsaved}
-        onEvaluated={refresh}
-      />
-      <ReleasePanel
-        view={data}
-        current={!error}
-        attempt={attempt}
-        onChanged={refresh}
-      />
-    </>
+    <div className="workspace">
+      <nav className="index" aria-label="Workbench register">
+        <p className="id text-muted">Specification</p>
+        <a className="link" href="#need">
+          Request
+        </a>
+        <a className="link" href="#compose">
+          Compose
+        </a>
+        <a className="link" href="#evaluate">
+          Evaluate
+        </a>
+        <a className="link" href="#release">
+          Release
+        </a>
+      </nav>
+      <div className="dossier">
+        <h1>Agent workbench</h1>
+        <section
+          className="record space-y-2"
+          id="need"
+          aria-labelledby="need-title"
+        >
+          <p className="text-sm text-muted">
+            Request from {data.need.requester}
+          </p>
+          <h2 id="need-title">{data.need.title}</h2>
+          <p className="max-w-prose">{data.need.detail}</p>
+        </section>
+        <Compose
+          view={data}
+          current={!error}
+          attempt={attempt}
+          onSaved={refresh}
+          onUnsaved={setUnsaved}
+        />
+        <EvaluationPanel
+          view={data}
+          attempt={attempt}
+          unsaved={unsaved}
+          onEvaluated={refresh}
+        />
+        <ReleasePanel
+          view={data}
+          current={!error}
+          attempt={attempt}
+          onChanged={refresh}
+        />
+      </div>
+    </div>
   )
 }
 
@@ -101,12 +124,9 @@ function Choice<T extends string>({
   return (
     <fieldset>
       <legend className="font-semibold">{legend}</legend>
-      <div className="mt-1 grid gap-3 sm:grid-cols-2">
+      <div className="mt-1">
         {options.map((option) => (
-          <label
-            key={option.id}
-            className="choice has-[:checked]:border-development has-[:checked]:ring-1 has-[:checked]:ring-development"
-          >
+          <label key={option.id} className="choice choice-development">
             <input
               type="radio"
               name={name}
@@ -220,8 +240,12 @@ function Compose({
   }
 
   return (
-    <section className="panel space-y-5" aria-labelledby="compose">
-      <h2 id="compose">Compose</h2>
+    <section
+      className="record space-y-5"
+      id="compose"
+      aria-labelledby="compose-title"
+    >
+      <h2 id="compose-title">Compose</h2>
       <form className="space-y-5" onSubmit={submit}>
         <div className="max-w-sm">
           <label htmlFor="agent-name" className="font-semibold">

@@ -51,8 +51,12 @@ export default function ReleasePanel({
   const busy = publish.isPending || deploy.isPending
 
   return (
-    <section className="panel space-y-5" aria-labelledby="release">
-      <h2 id="release">Release</h2>
+    <section
+      className="record space-y-5"
+      id="release"
+      aria-labelledby="release-title"
+    >
+      <h2 id="release-title">Release</h2>
 
       <div className="space-y-2">
         <h3>1. Publish a fixed version in Development</h3>

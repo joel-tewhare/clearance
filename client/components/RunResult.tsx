@@ -30,17 +30,21 @@ const outcomeTitle: Record<RunOutcome, string> = {
   blocked: 'The agent could not run',
 }
 
-function FindingCard({ finding, scope }: { finding: Finding; scope: string }) {
+function FindingRow({ finding, scope }: { finding: Finding; scope: string }) {
   const recording = finding.right === 'recording'
   return (
-    <section className="panel space-y-2">
-      <h3>{recording ? 'The recording' : 'The composition'}</h3>
-      <p className="text-lg">
-        {finding.holder ?? 'No confirmed holder'}{' '}
+    <tr>
+      <th scope="row" data-label="Subject">
+        {recording ? 'Recording' : 'Composition'}
+      </th>
+      <td data-label="Finding">{finding.holder ?? 'No confirmed holder'}</td>
+      <td data-label="Status">
         <StatusTag status={finding.status} />
-      </p>
-      <Sources refs={finding.sources} scope={scope} />
-    </section>
+      </td>
+      <td data-label="Source">
+        <Sources refs={finding.sources} scope={scope} />
+      </td>
+    </tr>
   )
 }
 
@@ -128,15 +132,25 @@ export default function RunResult({
       </div>
 
       {!proposal && run.findings.length > 0 && (
-        <div className="grid gap-5 md:grid-cols-2">
-          {run.findings.map((finding) => (
-            <FindingCard key={finding.right} finding={finding} scope={scope} />
-          ))}
-        </div>
+        <table className="ledger">
+          <thead>
+            <tr>
+              <th>Subject</th>
+              <th>Finding</th>
+              <th>Status</th>
+              <th>Source</th>
+            </tr>
+          </thead>
+          <tbody>
+            {run.findings.map((finding) => (
+              <FindingRow key={finding.right} finding={finding} scope={scope} />
+            ))}
+          </tbody>
+        </table>
       )}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[3fr_2fr]">
-        <div className="space-y-5">
+      <div className="grid items-start gap-8 lg:grid-cols-[3fr_2fr]">
+        <div>
           {problem && !nowKnown && (
             <ChangeProblem
               error={problem}
@@ -148,7 +162,7 @@ export default function RunResult({
             />
           )}
           {proposal && (
-            <section className="panel space-y-4" aria-labelledby="proposal">
+            <section className="record space-y-4" aria-labelledby="proposal">
               <div>
                 <p className="text-sm text-muted">
                   {handoffHeading(proposal.kind, proposal.status)}
@@ -229,7 +243,7 @@ export default function RunResult({
             </section>
           )}
           {run.checks.length > 0 && (
-            <details className="panel">
+            <details className="record">
               <summary className="font-semibold">
                 How the AI response was checked
               </summary>
@@ -241,16 +255,16 @@ export default function RunResult({
           )}
         </div>
 
-        <div className="space-y-5">
+        <div>
           {!proposal && run.lookup && (
-            <section className="panel space-y-2">
+            <section className="record space-y-2">
               <h3>Rights-holder directory</h3>
               <Simulated>external service</Simulated>
               <p>{run.lookup.detail}</p>
             </section>
           )}
           {run.evidence.length > 0 && (
-            <details className="panel" id={scope}>
+            <details className="record" id={scope}>
               <summary className="font-semibold">
                 Evidence consulted ({run.evidence.length})
               </summary>

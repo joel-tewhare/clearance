@@ -41,14 +41,14 @@ export function formatTime(iso: string) {
 
 export function StatusTag({ status }: { status: FindingStatus }) {
   return (
-    <span className={`tag ${statusStyle[status]}`}>{statusLabel[status]}</span>
+    <span className={`status ${statusStyle[status]}`}>
+      {statusLabel[status]}
+    </span>
   )
 }
 
 export function Simulated({ children }: { children: ReactNode }) {
-  return (
-    <span className="tag border-dashed text-muted">Simulated {children}</span>
-  )
+  return <span className="sim">Simulated {children}</span>
 }
 
 /** Moves focus to a problem so keyboard and screen reader users meet it first. */
@@ -63,7 +63,7 @@ export function Problem({ title, detail }: { title: string; detail: string }) {
       ref={ref}
       tabIndex={-1}
       role="alert"
-      className="rounded-lg border-2 border-conflict bg-surface p-4"
+      className="border-2 border-conflict bg-surface p-4"
     >
       <p className="font-semibold text-conflict">{title}</p>
       <p className="mt-1">{detail}</p>
@@ -149,7 +149,7 @@ export function Sources({
           {index > 0 && ', '}
           {scope ? (
             <a
-              className="link"
+              className="link id"
               href={`#${scope}-${ref}`}
               onClick={() => {
                 const panel = document.getElementById(scope)
@@ -159,7 +159,7 @@ export function Sources({
               {ref}
             </a>
           ) : (
-            ref
+            <span className="id">{ref}</span>
           )}
         </span>
       ))}
@@ -192,7 +192,7 @@ export function Evidence({
           id={`${scope}-${item.ref}`}
           className="py-3 target:bg-page"
         >
-          <p className="text-xs text-muted">
+          <p className="id text-muted">
             {evidenceKind[item.kind]} · {item.ref}
           </p>
           <p className="font-medium">{item.title}</p>
@@ -213,10 +213,10 @@ export function HandoffPreview({
   scope?: string | null
 }) {
   return (
-    <dl className="space-y-3">
+    <dl className="ledger">
       {(content.proposedUse || kind === 'specialist-brief') && (
-        <div>
-          <dt className="text-sm text-muted">Customer’s proposed use</dt>
+        <div className="border-b border-line py-2">
+          <dt className="id text-muted">Customer’s proposed use</dt>
           <dd>
             {content.proposedUse ? (
               <>
@@ -232,8 +232,8 @@ export function HandoffPreview({
         </div>
       )}
       {[content.recording, content.composition].map((finding) => (
-        <div key={finding.right}>
-          <dt className="text-sm text-muted">
+        <div key={finding.right} className="border-b border-line py-2">
+          <dt className="id text-muted">
             {finding.right === 'recording' ? 'Recording' : 'Composition'}
           </dt>
           <dd>
@@ -243,8 +243,8 @@ export function HandoffPreview({
           </dd>
         </div>
       ))}
-      <div>
-        <dt className="text-sm text-muted">Leads to check</dt>
+      <div className="border-b border-line py-2">
+        <dt className="id text-muted">Leads to check</dt>
         <dd>
           {content.leads.length === 0
             ? 'None'
@@ -255,15 +255,15 @@ export function HandoffPreview({
               ))}
         </dd>
       </div>
-      <div>
-        <dt className="text-sm text-muted">Directory lookup</dt>
+      <div className="border-b border-line py-2">
+        <dt className="id text-muted">Directory lookup</dt>
         <dd>
           <Simulated>external service</Simulated>
           <span className="mt-1 block">{content.lookup.detail}</span>
         </dd>
       </div>
-      <div>
-        <dt className="text-sm text-muted">Still unanswered</dt>
+      <div className="py-2">
+        <dt className="id text-muted">Still unanswered</dt>
         <dd>
           <ul className="list-disc pl-5">
             {content.openQuestions.map((question) => (

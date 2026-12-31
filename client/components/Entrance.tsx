@@ -7,7 +7,6 @@ const entrances: {
   title: string
   detail: string
   action: string
-  edge: string
 }[] = [
   {
     role: 'employee',
@@ -15,7 +14,6 @@ const entrances: {
     detail:
       'Open a customer’s sample enquiry with the company’s Rights Research Agent. Check what it found against the records, then decide what work to save.',
     action: 'Open the case files',
-    edge: 'border-t-production',
   },
   {
     role: 'developer',
@@ -23,7 +21,6 @@ const entrances: {
     detail:
       'Compose a new agent from company resources. Test it on worked examples, find out why it falls short, and release a version employees can use.',
     action: 'Open the workbench',
-    edge: 'border-t-development',
   },
 ]
 
@@ -34,6 +31,7 @@ export default function Entrance() {
   return (
     <>
       <div className="max-w-prose space-y-3 py-4">
+        <p className="id text-muted">Rights research register</p>
         <h1 className="text-[1.85rem] sm:text-[2rem]">
           “Can we sample this?” is two questions, and the records rarely answer
           both.
@@ -52,7 +50,7 @@ export default function Entrance() {
           refused="That role could not be taken"
         />
       )}
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="mt-4 grid gap-0 md:grid-cols-2 md:gap-10">
         {session &&
           entrances.map((entrance) => {
             const persona = session.personas.find(
@@ -62,14 +60,20 @@ export default function Entrance() {
             return (
               <section
                 key={entrance.role}
-                className={`panel flex flex-col gap-3 border-t-4 ${entrance.edge}`}
+                className="record flex flex-col gap-3"
               >
+                <p
+                  className={`id ${
+                    persona.environment === 'development'
+                      ? 'text-development'
+                      : 'text-production'
+                  }`}
+                >
+                  {persona.environment} · {persona.name},{' '}
+                  {persona.title.toLowerCase()}
+                </p>
                 <h2 className="text-xl">{entrance.title}</h2>
                 <p>{entrance.detail}</p>
-                <p className="text-sm text-muted">
-                  You act as {persona.name}, {persona.title.toLowerCase()}, in{' '}
-                  <span className="capitalize">{persona.environment}</span>.
-                </p>
                 <button
                   type="button"
                   className="btn btn-primary mt-auto self-start"
@@ -82,20 +86,22 @@ export default function Entrance() {
             )
           })}
       </div>
-      <EngineeringNotes label="Engineering notes for this demonstration">
-        <p>
-          Clearance is a local demonstration inspired by Microsoft Power
-          Platform: compose a solution from company resources, evaluate it,
-          publish a version, and deploy it to a separate operational
-          environment. No Microsoft product is included, and no product parity
-          is claimed.
-        </p>
-        <p>
-          The employee path shows a case record, evidence-linked findings and a
-          confirmed handoff. The developer path shows configuration, evaluation
-          and release. Both use the same runtime.
-        </p>
-      </EngineeringNotes>
+      <div className="record">
+        <EngineeringNotes label="Engineering notes for this demonstration">
+          <p>
+            Clearance is a local demonstration inspired by Microsoft Power
+            Platform: compose a solution from company resources, evaluate it,
+            publish a version, and deploy it to a separate operational
+            environment. No Microsoft product is included, and no product parity
+            is claimed.
+          </p>
+          <p>
+            The employee path shows a case record, evidence-linked findings and
+            a confirmed handoff. The developer path shows configuration,
+            evaluation and release. Both use the same runtime.
+          </p>
+        </EngineeringNotes>
+      </div>
     </>
   )
 }

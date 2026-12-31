@@ -21,7 +21,7 @@ export default function RequireRole({ needs }: { needs: Role }) {
 
   const needed = session.personas.find((p) => p.role === needs)
   return (
-    <section className="panel max-w-prose space-y-3">
+    <section className="record max-w-prose space-y-3">
       <h1>This page belongs to another role</h1>
       <p>
         {session.persona

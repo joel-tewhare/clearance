@@ -37,12 +37,12 @@
 }
 
 @layer components {
-  .panel {
-    @apply rounded-lg border border-line bg-surface p-4 sm:p-5;
+  .record {
+    @apply border-t border-line py-5;
   }
 
   .btn {
-    @apply inline-flex min-h-10 items-center justify-center rounded-md border border-ink bg-surface px-4 py-2 text-sm font-medium text-ink;
+    @apply inline-flex min-h-10 items-center justify-center border border-ink bg-surface px-4 py-2 text-sm font-medium text-ink;
   }
 
   .btn:hover:not(:disabled) {
@@ -66,19 +66,27 @@
   }
 
   .field {
-    @apply block w-full rounded-md border border-muted bg-surface px-3 py-2;
+    @apply block w-full border border-muted bg-surface px-3 py-2;
   }
 
   .field:hover:not(:disabled) {
     @apply border-ink;
   }
 
-  .tag {
-    @apply inline-block whitespace-nowrap rounded-full border border-current px-1.5 py-0.5 text-xs font-medium;
+  .status {
+    @apply font-medium;
+  }
+
+  .sim {
+    @apply font-mono text-xs text-muted;
+  }
+
+  .id {
+    @apply font-mono text-xs;
   }
 
   .code {
-    @apply overflow-x-auto whitespace-pre-wrap break-words rounded-md bg-inset p-3 font-mono text-xs;
+    @apply overflow-x-auto whitespace-pre-wrap break-words bg-inset p-3 font-mono text-xs;
   }
 
   .link {
@@ -86,19 +94,71 @@
   }
 
   .nav-link {
-    @apply rounded-md px-2 py-1 text-sm text-white hover:bg-white/10;
+    @apply inline-flex min-h-10 items-center px-2 py-1 text-sm text-ink hover:underline;
+  }
+
+  .stamp {
+    @apply inline-block border border-current px-1.5 py-0.5 font-mono text-xs;
   }
 
   .choice {
-    @apply flex gap-3 rounded-lg border border-line bg-surface p-3;
+    @apply flex gap-3 border-t border-line py-3;
   }
 
   .choice:hover {
-    @apply border-muted;
+    @apply bg-surface;
+  }
+
+  .choice:has(:checked) {
+    @apply bg-surface font-medium;
+  }
+
+  .choice-production:has(:checked) {
+    box-shadow: inset 3px 0 0 #0f4f40;
+  }
+
+  .choice-development:has(:checked) {
+    box-shadow: inset 3px 0 0 #3a3278;
   }
 
   .notes {
-    @apply rounded-lg border border-line bg-inset px-3 py-2 text-sm text-muted;
+    @apply border border-line bg-inset px-3 py-2 text-sm text-muted;
+  }
+
+  .workspace {
+    @apply grid items-start gap-0 lg:grid-cols-[14rem_minmax(0,1fr)];
+  }
+
+  .index {
+    @apply border-b border-line bg-index px-4 py-4 lg:sticky lg:top-0 lg:border-b-0 lg:border-r;
+  }
+
+  .index a,
+  .index .index-current {
+    @apply flex min-h-10 w-full flex-col items-start justify-center py-1 text-left text-sm;
+  }
+
+  .index .index-current {
+    @apply font-semibold;
+    box-shadow: inset 3px 0 0 currentColor;
+    padding-left: 0.5rem;
+  }
+
+  .dossier {
+    @apply min-w-0 px-0 py-1 lg:px-6;
+  }
+
+  .ledger {
+    @apply w-full text-left text-sm;
+  }
+
+  .ledger th,
+  .ledger td {
+    @apply border-b border-line py-2 pr-3 align-top;
+  }
+
+  .ledger th {
+    @apply font-mono text-xs font-medium text-muted;
   }
 
   .comparison {
@@ -110,12 +170,38 @@
     @apply py-1.5 pr-3 align-top;
   }
 
+  .comparison th {
+    @apply font-mono text-xs font-medium text-muted;
+  }
+
   .comparison tr {
     @apply border-b border-line;
   }
 }
 
 @media (max-width: 639px) {
+  .ledger,
+  .ledger thead,
+  .ledger tbody,
+  .ledger tr,
+  .ledger th,
+  .ledger td {
+    display: block;
+    width: 100%;
+  }
+
+  .ledger thead {
+    display: none;
+  }
+
+  .ledger th::before,
+  .ledger td::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    color: #4a524c;
+  }
+
   .comparison,
   .comparison tbody,
   .comparison tr,
@@ -140,6 +226,6 @@
     content: attr(data-label);
     display: block;
     font-size: 0.75rem;
-    color: #4f5b6b;
+    color: #4a524c;
   }
 }

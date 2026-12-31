@@ -54,8 +54,12 @@ export default function EvaluationPanel({
   })
 
   return (
-    <section className="panel space-y-4" aria-labelledby="evaluate">
-      <h2 id="evaluate">Evaluate</h2>
+    <section
+      className="record space-y-4"
+      id="evaluate"
+      aria-labelledby="evaluate-title"
+    >
+      <h2 id="evaluate-title">Evaluate</h2>
       <p className="max-w-prose">
         Runs the saved draft against {view.examples.length} Development examples
         using the same runtime employees use. Every example must pass before
