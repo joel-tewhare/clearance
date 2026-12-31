@@ -1,71 +1,72 @@
 # Clearance visual specification
 
 Status: accepted
-Related: [Visual character investigation](docs/investigations/visual-character.md), [Visual investigation](docs/investigations/visual-design.md), [Product brief](docs/briefs/clearance.md), [UX closeout](docs/closeouts/clearance-mvp-ux.md)
+Related: [Alternative art direction](docs/investigations/alternative-art-direction.md), [Design fundamentals investigation](docs/investigations/design-fundamentals.md), [Visual character investigation](docs/investigations/visual-character.md), [Product brief](docs/briefs/clearance.md), [UX closeout](docs/closeouts/clearance-mvp-ux.md)
 
-Accepted direction: **Case register**. Clearance is a rights office and specification register. Employee cases and developer drafts share one ruled workspace. The mockups established the direction; they are not a pixel-level specification. It is a local demonstration inspired by Microsoft Power Platform, not a Fluent or Power Apps replica.
+Accepted direction: **Press sheet**. Clearance is a printed rights sheet. Employee cases and developer drafts share one cream canvas, coffee ink, cobalt strike and oversized sans titles. The mockups established the direction; they are not a pixel-level specification. It is a local demonstration inspired by Microsoft Power Platform, not a Fluent or Power Apps replica.
 
 ## Principles
 
 - Keep the operational task first. Visual hierarchy follows the accepted case-first order.
-- Present records as ruled rows, not as a wall of cards.
+- Present records as ruled rows on the sheet, not as a wall of cards.
 - Give identifiers their own voice. Case, record and source identifiers use the system monospace stack.
-- Use colour sparingly. Environment and semantic state carry meaning. Decoration does not.
-- Share one register language across the employee case and the developer workbench.
+- Use colour with a job. Cobalt marks the index and the primary action. Environment and semantic state carry meaning.
+- Share one press-sheet language across the employee case and the developer workbench.
 - Keep Production and Development named and distinct.
 - Keep permission, uncertainty, evaluation, refusal and simulation readable without relying on colour alone.
 - Keep supporting evidence and engineering notes available, quieter than the task.
 - Prefer alignment, type, rules and spacing over extra headings, labels or explanatory copy.
+- Preserve the established index, scannable columns, reading measure and word-first status.
 - Do not add a dark theme, a reviewer application, a webfont, or a component dependency.
 - Do not return to rounded white panels, coloured card edges, pill-first status chrome, or a generic dashboard stack.
 
 ## Reference rationale
 
-The direction is original. These references informed restraint, not a surface to copy:
+The direction is original. These references informed atmosphere, not a surface to copy:
 
-- [OpenAI](https://styles.refero.design/style/0433fa1a-7859-4f98-9663-b0a4a5b1eb19): research-lab notebook; hairline structure; type does the work.
-- [Visitors](https://styles.refero.design/style/e7876363-181a-44a9-9e5c-2255cf98aea5): white engineering blueprint; hairline tables.
-- [Baselayer](https://styles.refero.design/style/0c55e725-e933-41b6-9fb7-2505a6659ee5): institutional ledger notation; status rows.
-- [Legora](https://styles.refero.design/style/f89bad29-019a-48d7-9724-c40a0d7d8171): journal restraint; rules rather than card walls.
+- [Superlocal](https://styles.refero.design/style/a865ac1d-a4c2-425b-90db-2a7ec6d461a3): cream sheet, one cobalt strike, printed-poster rhythm.
+- [DICE](https://styles.refero.design/style/f4af4c42-2cba-4aa6-8d06-2f728bce702d): gig-flyer contrast; loud title, quiet remainder.
+- [Instrument](https://styles.refero.design/style/dcd215e5-3511-4e40-87ff-95c095f44ad6): broadsheet scale and editorial pacing.
 
-Operational studio remains the previous accepted system. Evidence desk and Clearance score were considered and not accepted.
+Case register remains the previous accepted system. Night pressing and Specimen catalogue were considered and not accepted.
 
 ## Tokens
 
 | Token | Value | Role |
 | --- | --- | --- |
-| `page` | `#e7e6df` | Ledger canvas |
-| `surface` | `#f3f2ec` | Fields, dialogs, selected rows |
-| `index` | `#deddd6` | Register index rail |
-| `ink` | `#1b211c` | Primary text, primary buttons |
-| `muted` | `#4a524c` | Secondary text, help, metadata |
-| `line` | `#b7b8ae` | Rules and dividers |
-| `inset` | `#dddcd4` | Engineering-notes surface |
+| `page` | `#f4efe3` | Cream sheet |
+| `surface` | `#fbf7ee` | Fields, dialogs, selected rows |
+| `index` | `#1a4fd6` | Cobalt index rail |
+| `ink` | `#24180c` | Primary text, rules, secondary buttons |
+| `muted` | `#5c4a36` | Secondary text, help, metadata |
+| `line` | `#24180c` | Rules and dividers |
+| `inset` | `#ebe4d4` | Engineering-notes surface |
 | `production` | `#0f4f40` | Production stamp and employee selection |
-| `development` | `#3a3278` | Development stamp and developer selection |
-| `confirmed` | `#17663a` | Confirmed findings, passed checks, successful install |
-| `unresolved` | `#8a4f00` | Permission not granted, unsaved edits, unresolved findings |
+| `development` | `#1a4fd6` | Development stamp and developer selection |
+| `confirmed` | `#1b6b3a` | Confirmed findings, passed checks, successful install |
+| `unresolved` | `#9a4a00` | Permission not granted, unsaved edits, unresolved findings |
 | `conflict` | `#a12626` | Failures, refusals, blocked deployment |
 
-Text pairs must meet WCAG AA. Status is also named in words.
+Text pairs must meet WCAG AA. Status is also named in words. Index text on cobalt is white.
 
 ## Typography
 
 Use the existing system sans stack for reading and controls. Use the system monospace stack for identifiers, environment stamps, source references and evaluation field labels. Do not add a webfont.
 
 - Body: 16px, regular, comfortable line height.
-- Page title: about 28px, semibold, slightly tight tracking.
+- Page title: about 34px, semibold, tight tracking.
 - Section title: 18px, semibold.
 - Supporting text: 14px.
 - Metadata, stamps and identifiers: 12px monospace.
-- Headings use weight and size. Do not add display faces or extra heading levels.
+- Headings use weight, size and space. Do not add display faces or extra heading levels.
+- Poster scale must not crowd a findings table or a failed evaluation.
 
 ## Spacing and layout
 
 - Working area: 80rem (`max-w-register`), with 16px side padding.
-- Desktop workspace: a register index beside the dossier or specification. The index is about 14rem wide.
+- Desktop workspace: a cobalt index beside the dossier or specification. The index is about 14rem wide.
 - Narrow workspace: the index stacks above the dossier.
-- Section rhythm: ruled blocks, not stacked cards. Major blocks meet on a rule.
+- Section rhythm: ruled blocks on the sheet. Major blocks meet on a coffee rule.
 - Record padding: 16px on narrow screens, 20px from `sm`.
 - Radius: 0 on records, controls, fields, dialogs and notes.
 - Workbench sections share one specification width.
@@ -73,15 +74,15 @@ Use the existing system sans stack for reading and controls. Use the system mono
 
 ## Components
 
-**Header.** A thin company line on the ledger canvas. Brand, current role, destination and a named environment stamp remain visible. Production and Development stamps use their environment colour. The header is not a full-width coloured band.
+**Header.** A cream company line with a coffee rule and a small crop mark. Brand, current role, destination and a named environment stamp remain visible. Production and Development stamps use their environment colour.
 
-**Index.** The employee case keeps an index of open enquiries. The workbench keeps an index of Request, Compose, Evaluate and Release. The current item is marked in weight and a rule, not by a card. Index links keep a 40px target.
+**Index.** The employee case keeps an index of open enquiries. The workbench keeps an index of Request, Compose, Evaluate and Release. The rail is cobalt with white text. The current item is marked in weight and a rule. Index links keep a 40px target.
 
 **Navigation and links.** In-page movement uses an ink link with a visible hover and focus state. Source identifiers are monospace and underlined where they help tracing.
 
-**Records.** Ruled blocks on the ledger canvas. No white card fill, no rounded border, no coloured top edge, no shadow.
+**Records.** Ruled blocks on the cream sheet. No white card fill, no rounded border, no coloured top edge, no shadow.
 
-**Buttons.** Square. Secondary: surface fill, ink border. Primary: ink fill, white text. Minimum height 40px. Hover, focus, disabled and pending states remain distinct.
+**Buttons.** Square. Secondary: surface fill, ink border. Primary: cobalt fill, white text. Minimum height 40px. Hover, focus, disabled and pending states remain distinct.
 
 **Fields and choices.** Square fields with an ink or muted border. Choices are ruled rows. The selected agent or configuration uses the current environment colour as a left rule and named selected state.
 
@@ -102,10 +103,10 @@ Use the existing system sans stack for reading and controls. Use the system mono
 
 ## Accessibility
 
-- Visible focus on every interactive control, including header links and index items.
+- Visible focus on every interactive control, including header links and index items. Focus on the cobalt rail uses a light outline.
 - Semantic colour is never the only signal.
 - Disclosures keep a keyboard-operable summary.
-- Contrast of muted text, unresolved text and stamp text stays at AA or better.
+- Contrast of muted text, unresolved text, stamp text and index text stays at AA or better.
 - Engineering notes remain optional and do not hide operational honesty.
 - Index order stays before the dossier in the document, so keyboard and screen-reader users meet the register first.
 

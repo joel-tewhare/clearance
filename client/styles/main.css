@@ -9,8 +9,8 @@
   }
 
   h1 {
-    @apply text-[1.75rem] font-semibold leading-tight;
-    letter-spacing: -0.03em;
+    @apply text-[2.125rem] font-semibold leading-none sm:text-[2.5rem];
+    letter-spacing: -0.05em;
     text-wrap: balance;
   }
 
@@ -42,7 +42,7 @@
   }
 
   .btn {
-    @apply inline-flex min-h-10 items-center justify-center border border-ink bg-surface px-4 py-2 text-sm font-medium text-ink;
+    @apply inline-flex min-h-10 items-center justify-center border-2 border-ink bg-surface px-4 py-2 text-sm font-medium text-ink;
   }
 
   .btn:hover:not(:disabled) {
@@ -50,23 +50,23 @@
   }
 
   .btn:disabled {
-    @apply cursor-not-allowed border-line text-muted;
+    @apply cursor-not-allowed border-muted text-muted;
   }
 
   .btn-primary {
-    @apply bg-ink text-white;
+    @apply border-index bg-index text-white;
   }
 
   .btn-primary:hover:not(:disabled) {
-    @apply bg-black;
+    @apply border-ink bg-ink;
   }
 
   .btn-primary:disabled {
-    @apply bg-page text-muted;
+    @apply border-muted bg-page text-muted;
   }
 
   .field {
-    @apply block w-full border border-muted bg-surface px-3 py-2;
+    @apply block w-full border-2 border-muted bg-surface px-3 py-2;
   }
 
   .field:hover:not(:disabled) {
@@ -101,6 +101,10 @@
     @apply inline-block border border-current px-1.5 py-0.5 font-mono text-xs;
   }
 
+  .crop {
+    @apply inline-block h-3.5 w-3.5 shrink-0 border-l-2 border-t-2 border-ink;
+  }
+
   .choice {
     @apply flex gap-3 border-t border-line py-3;
   }
@@ -118,7 +122,7 @@
   }
 
   .choice-development:has(:checked) {
-    box-shadow: inset 3px 0 0 #3a3278;
+    box-shadow: inset 3px 0 0 #1a4fd6;
   }
 
   .notes {
@@ -126,22 +130,32 @@
   }
 
   .workspace {
-    @apply grid items-start gap-0 lg:grid-cols-[14rem_minmax(0,1fr)];
+    @apply grid items-stretch gap-0 lg:grid-cols-[14rem_minmax(0,1fr)];
   }
 
   .index {
-    @apply border-b border-line bg-index px-4 py-4 lg:sticky lg:top-0 lg:border-b-0 lg:border-r;
+    @apply border-b-2 border-ink bg-index px-4 py-4 text-white lg:sticky lg:top-0 lg:border-b-0 lg:border-r-0;
   }
 
   .index a,
-  .index .index-current {
-    @apply flex min-h-10 w-full flex-col items-start justify-center py-1 text-left text-sm;
+  .index .index-current,
+  .index .link {
+    @apply flex min-h-10 w-full flex-col items-start justify-center py-1 text-left text-sm text-white;
+  }
+
+  .index .id,
+  .index .text-muted {
+    @apply text-white;
   }
 
   .index .index-current {
     @apply font-semibold;
-    box-shadow: inset 3px 0 0 currentColor;
+    box-shadow: inset 3px 0 0 #fff;
     padding-left: 0.5rem;
+  }
+
+  .index :focus-visible {
+    @apply outline-white;
   }
 
   .dossier {
@@ -199,7 +213,7 @@
     content: attr(data-label);
     display: block;
     font-size: 0.75rem;
-    color: #4a524c;
+    color: #5c4a36;
   }
 
   .comparison,
@@ -226,6 +240,6 @@
     content: attr(data-label);
     display: block;
     font-size: 0.75rem;
-    color: #4a524c;
+    color: #5c4a36;
   }
 }

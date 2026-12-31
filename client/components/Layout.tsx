@@ -28,10 +28,14 @@ export default function Layout() {
 
   return (
     <>
-      <header className="border-b border-line bg-page">
+      <header className="border-b-[3px] border-ink bg-page">
         <div className="mx-auto max-w-register px-4 py-3">
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <Link to="/" className="font-semibold tracking-tight">
+            <Link
+              to="/"
+              className="flex items-center gap-2 font-semibold tracking-tight"
+            >
+              <span className="crop" aria-hidden="true" />
               Clearance Music Services
             </Link>
             {persona && (

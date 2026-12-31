@@ -4,18 +4,18 @@ export default {
   theme: {
     extend: {
       colors: {
-        ink: '#1b211c',
-        muted: '#4a524c',
-        page: '#e7e6df',
-        surface: '#f3f2ec',
-        index: '#deddd6',
-        line: '#b7b8ae',
-        inset: '#dddcd4',
+        ink: '#24180c',
+        muted: '#5c4a36',
+        page: '#f4efe3',
+        surface: '#fbf7ee',
+        index: '#1a4fd6',
+        line: '#24180c',
+        inset: '#ebe4d4',
         // Environment colours carry meaning: they mark where work happens.
-        development: '#3a3278',
+        development: '#1a4fd6',
         production: '#0f4f40',
-        confirmed: '#17663a',
-        unresolved: '#8a4f00',
+        confirmed: '#1b6b3a',
+        unresolved: '#9a4a00',
         conflict: '#a12626',
       },
       fontFamily: {

@@ -205,10 +205,11 @@ function OpenCase({
       <CaseIndex currentId={file.id} />
       <div className="dossier">
         <div>
+          <p className="id text-muted">Case sheet</p>
           <h1>
             {file.title} by {file.artist}
           </h1>
-          <p className="id text-muted">
+          <p className="id mt-2 text-muted">
             {file.id}, for {file.customer}, received{' '}
             {formatTime(file.receivedAt)}
           </p>
@@ -342,7 +343,7 @@ function CaseIndex({ currentId }: { currentId: string }) {
 
   return (
     <nav className="index" aria-label="Open enquiries">
-      <p className="id text-muted">Open enquiries</p>
+      <p className="id">Open enquiries</p>
       <Link className="link mt-2 text-sm" to="/cases">
         All enquiries
       </Link>

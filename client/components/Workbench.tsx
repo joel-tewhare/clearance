@@ -49,6 +49,7 @@ export default function Workbench() {
   if (error)
     return (
       <>
+        <p className="id text-muted">Development sheet</p>
         <h1>Agent workbench</h1>
         <OutOfDate />
       </>
@@ -57,7 +58,7 @@ export default function Workbench() {
   return (
     <div className="workspace">
       <nav className="index" aria-label="Workbench register">
-        <p className="id text-muted">Specification</p>
+        <p className="id">Specification</p>
         <a className="link" href="#need">
           Request
         </a>
@@ -72,6 +73,7 @@ export default function Workbench() {
         </a>
       </nav>
       <div className="dossier">
+        <p className="id text-muted">Development sheet</p>
         <h1>Agent workbench</h1>
         <section
           className="record space-y-2"

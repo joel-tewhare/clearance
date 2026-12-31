@@ -213,65 +213,85 @@ export function HandoffPreview({
   scope?: string | null
 }) {
   return (
-    <dl className="ledger">
+    <div>
       {(content.proposedUse || kind === 'specialist-brief') && (
-        <div className="border-b border-line py-2">
-          <dt className="id text-muted">Customer’s proposed use</dt>
-          <dd>
-            {content.proposedUse ? (
-              <>
-                {content.proposedUse.text}{' '}
-                <Sources refs={content.proposedUse.sources} scope={scope} />
-              </>
-            ) : (
-              <span className="text-unresolved">
-                Not found in the evidence this agent consulted
-              </span>
-            )}
-          </dd>
-        </div>
+        <dl className="ledger">
+          <div className="border-b border-line py-2">
+            <dt className="id text-muted">Customer’s proposed use</dt>
+            <dd>
+              {content.proposedUse ? (
+                <>
+                  {content.proposedUse.text}{' '}
+                  <Sources refs={content.proposedUse.sources} scope={scope} />
+                </>
+              ) : (
+                <span className="text-unresolved">
+                  Not found in the evidence this agent consulted
+                </span>
+              )}
+            </dd>
+          </div>
+        </dl>
       )}
-      {[content.recording, content.composition].map((finding) => (
-        <div key={finding.right} className="border-b border-line py-2">
-          <dt className="id text-muted">
-            {finding.right === 'recording' ? 'Recording' : 'Composition'}
-          </dt>
+      <table className="ledger mb-2">
+        <thead>
+          <tr>
+            <th>Subject</th>
+            <th>Finding</th>
+            <th>Status</th>
+            <th>Source</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[content.recording, content.composition].map((finding) => (
+            <tr key={finding.right}>
+              <th scope="row" data-label="Subject">
+                {finding.right === 'recording' ? 'Recording' : 'Composition'}
+              </th>
+              <td data-label="Finding">
+                {finding.holder ?? 'No confirmed holder'}
+              </td>
+              <td data-label="Status">
+                <StatusTag status={finding.status} />
+              </td>
+              <td data-label="Source">
+                <Sources refs={finding.sources} scope={scope} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <dl className="ledger">
+        <div className="border-b border-line py-2">
+          <dt className="id text-muted">Leads to check</dt>
           <dd>
-            {finding.holder ?? 'No confirmed holder'}{' '}
-            <StatusTag status={finding.status} />{' '}
-            <Sources refs={finding.sources} scope={scope} />
+            {content.leads.length === 0
+              ? 'None'
+              : content.leads.map((lead) => (
+                  <p key={lead.party}>
+                    {lead.party} <Sources refs={lead.sources} scope={scope} />
+                  </p>
+                ))}
           </dd>
         </div>
-      ))}
-      <div className="border-b border-line py-2">
-        <dt className="id text-muted">Leads to check</dt>
-        <dd>
-          {content.leads.length === 0
-            ? 'None'
-            : content.leads.map((lead) => (
-                <p key={lead.party}>
-                  {lead.party} <Sources refs={lead.sources} scope={scope} />
-                </p>
+        <div className="border-b border-line py-2">
+          <dt className="id text-muted">Directory lookup</dt>
+          <dd>
+            <Simulated>external service</Simulated>
+            <span className="mt-1 block">{content.lookup.detail}</span>
+          </dd>
+        </div>
+        <div className="py-2">
+          <dt className="id text-muted">Still unanswered</dt>
+          <dd>
+            <ul className="list-disc pl-5">
+              {content.openQuestions.map((question) => (
+                <li key={question}>{question}</li>
               ))}
-        </dd>
-      </div>
-      <div className="border-b border-line py-2">
-        <dt className="id text-muted">Directory lookup</dt>
-        <dd>
-          <Simulated>external service</Simulated>
-          <span className="mt-1 block">{content.lookup.detail}</span>
-        </dd>
-      </div>
-      <div className="py-2">
-        <dt className="id text-muted">Still unanswered</dt>
-        <dd>
-          <ul className="list-disc pl-5">
-            {content.openQuestions.map((question) => (
-              <li key={question}>{question}</li>
-            ))}
-          </ul>
-        </dd>
-      </div>
-    </dl>
+            </ul>
+          </dd>
+        </div>
+      </dl>
+    </div>
   )
 }

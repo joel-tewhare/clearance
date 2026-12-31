@@ -31,8 +31,8 @@ export default function Entrance() {
   return (
     <>
       <div className="max-w-prose space-y-3 py-4">
-        <p className="id text-muted">Rights research register</p>
-        <h1 className="text-[1.85rem] sm:text-[2rem]">
+        <p className="id text-muted">Rights research sheet</p>
+        <h1>
           “Can we sample this?” is two questions, and the records rarely answer
           both.
         </h1>

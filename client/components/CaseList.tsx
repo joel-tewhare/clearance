@@ -11,7 +11,7 @@ export default function CaseList() {
 
   return (
     <>
-      <p className="id text-muted">Case register</p>
+      <p className="id text-muted">Case sheet</p>
       <h1>Open sample enquiries</h1>
       {error && (
         <Problem title="Cases could not be loaded" detail={error.message} />
