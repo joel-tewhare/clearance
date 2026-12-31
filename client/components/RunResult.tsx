@@ -58,11 +58,13 @@ function handoffHeading(kind: SavedHandoff['kind'], status: ProposalStatus) {
 
 export default function RunResult({
   run,
+  savedReference,
   current,
   onSettled,
   onReturned,
 }: {
   run: RunView
+  savedReference?: string
   /** False while the case could not be read again. */
   current: boolean
   onSettled: () => Promise<unknown>
@@ -120,11 +122,10 @@ export default function RunResult({
               : 'Investigation result'
             : outcomeTitle[run.outcome]}
         </h2>
-        <p className="max-w-prose">
-          {proposal?.status === 'confirmed'
-            ? 'This investigation was saved on the case. The enquiry itself is still unresolved.'
-            : run.message}
-        </p>
+        {proposal?.status !== 'confirmed' &&
+          proposal?.status !== 'declined' && (
+            <p className="max-w-prose">{run.message}</p>
+          )}
         <p className="mt-1 text-sm text-muted">
           {run.agentName} {operationalVersion(run.agentVersion)}, asked “
           {run.enquiry}”
@@ -178,12 +179,6 @@ export default function RunResult({
                   scope={scope}
                 />
               )}
-              {proposal.status === 'confirmed' && (
-                <p>
-                  The saved {handoffLabel[proposal.kind].toLowerCase()} is
-                  listed with the work on this case.
-                </p>
-              )}
               {proposal.status === 'pending' && !current && (
                 <p role="status" className="font-medium text-unresolved">
                   Whether this was saved is not known until the case can be read
@@ -226,12 +221,14 @@ export default function RunResult({
               )}
               {proposal.status === 'confirmed' && (
                 <p role="status" className="font-medium text-confirmed">
-                  Saved on this case. The enquiry itself is still unresolved.
+                  {savedReference
+                    ? `Saved as ${savedReference}. The enquiry is still unresolved.`
+                    : 'Saved on this case. The enquiry is still unresolved.'}
                 </p>
               )}
               {proposal.status === 'declined' && (
                 <p role="status" className="font-medium">
-                  You declined this. Nothing was saved.
+                  You declined this proposal. Nothing was saved.
                 </p>
               )}
               {proposal.status === 'stale' && (
@@ -277,11 +274,7 @@ export default function RunResult({
       </div>
 
       <EngineeringNotes label="Engineering notes for this investigation">
-        <p>
-          This investigation used the installed agent definition. Recording and
-          composition stay separate. A directory result is a lead, not confirmed
-          ownership.
-        </p>
+        <p>This investigation used the installed agent definition.</p>
         <p>
           Inspired by environment-separated business applications: the employee
           sees Production work, while the definition was released from

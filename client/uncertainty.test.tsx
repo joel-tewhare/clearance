@@ -106,7 +106,7 @@ describe('a case that cannot be reread after a change', () => {
     await click('Save research task')
     await shows('may be out of date')
     expect(page()).toContain('TASK-1042-1')
-    expect(page()).toContain('Saved on this case')
+    expect(page()).toContain('Saved as TASK-1042-1')
     expect(page()).not.toContain('Nothing has been saved')
     expect(page()).not.toContain('Ready for your review')
     expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull()
@@ -117,7 +117,7 @@ describe('a case that cannot be reread after a change', () => {
     faults = [reread]
     await click('Decline')
     await shows('may be out of date')
-    expect(page()).toContain('You declined this')
+    expect(page()).toContain('You declined this proposal')
     expect(screen.queryByRole('button', { name: 'Decline' })).toBeNull()
   })
 
@@ -143,7 +143,7 @@ describe('a case that cannot be reread after a change', () => {
 
     faults = []
     await click('Save research task')
-    await shows('Saved on this case')
+    await shows('Saved as TASK-1042-1')
     expect(page()).not.toMatch(unsure)
     expect(await countOf(db, 'handoffs')).toBe(1)
   })
@@ -156,7 +156,7 @@ describe('a case that cannot be reread after a change', () => {
     )
     await click('Investigate')
     await click('Save research task')
-    await shows('Saved on this case')
+    await shows('Saved as TASK-1042-1')
     faults = [{ method: 'GET', path: /cases$/, fault: 'unsent' }]
     await userEvent.click(screen.getByRole('link', { name: 'All enquiries' }))
     await shows('could not be loaded')
@@ -205,7 +205,9 @@ describe('an uncertain change of role', () => {
     await shows('belongs to another role')
     // The old role is no longer shown as active. With no session, the page
     // offers the role it needs, which is Priya's.
-    expect(page()).not.toContain('environment, as Priya Raman')
+    expect(document.querySelector('header')?.textContent).not.toContain(
+      'Priya Raman, solution developer',
+    )
   })
 })
 
@@ -361,7 +363,7 @@ describe('a confirmed proposal after a later failed read', () => {
     await screen.findByRole('button', { name: 'Save research task' })
     faults = [{ method: 'POST', path: /confirm$/, fault: 'lost' }]
     await click('Save research task')
-    await shows('Saved on this case')
+    await shows('Saved as TASK-1042-1')
     faults = [{ method: 'GET', path: /cases\/CASE-1042$/, fault: 'unsent' }]
     await click('Investigate')
     await shows('may be out of date')
@@ -374,7 +376,7 @@ describe('a confirmed proposal after a later failed read', () => {
           option !== (earlier as HTMLSelectElement).selectedOptions[0],
       )!.value,
     )
-    expect(page()).toContain('Saved on this case')
+    expect(page()).toContain('Saved as TASK-1042-1')
     expect(
       screen.queryByRole('button', { name: 'Save research task' }),
     ).toBeNull()
@@ -393,7 +395,7 @@ describe('a session that cannot be read after reset', () => {
     await click('Reset demonstration')
     await click('Reset everything')
     await shows('could not be read')
-    expect(page()).not.toContain('as Priya Raman')
+    expect(page()).not.toContain('Priya Raman, solution developer')
     expect(page()).not.toContain('Agent workbench')
   })
 })

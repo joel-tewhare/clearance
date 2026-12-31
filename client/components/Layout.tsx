@@ -63,7 +63,7 @@ export default function Layout() {
               <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
                 <span className={`stamp ${stamp}`}>{persona.environment}</span>
                 <span>
-                  environment, as {persona.name}, {persona.title.toLowerCase()}
+                  {persona.name}, {persona.title.toLowerCase()}
                 </span>
               </p>
             )}
@@ -88,7 +88,7 @@ export default function Layout() {
         <p className="max-w-prose">
           {entrance
             ? 'An independent portfolio project. Company data, AI responses, external services and sign-in are simulated. No Microsoft connection is required.'
-            : 'A local demonstration. The company, its records and its “Production” environment are fictional. AI responses, the rights-holder directory and sign-in are simulated.'}
+            : 'Company data, AI responses, the rights-holder directory and sign-in are simulated. Production is a fictional company environment.'}
         </p>
         {!entrance && (
           <button

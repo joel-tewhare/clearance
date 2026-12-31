@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import type { ExampleResult, WorkbenchView } from '../../models/clearance.ts'
 import * as api from '../apis/clearance.ts'
 import { stillUnknown, type Attempt } from './Workbench.tsx'
-import { comparisonText } from '../presentation.ts'
+import { comparisonText, evaluationOutcome } from '../presentation.ts'
 import {
   ChangeProblem,
   Checks,
@@ -61,10 +61,9 @@ export default function EvaluationPanel({
     >
       <h2 id="evaluate-title">Evaluate</h2>
       <p className="max-w-prose">
-        Runs the saved draft against {view.examples.length} Development examples
-        using the same runtime employees use. Every example must pass before
-        this exact draft can be published. Compatibility only asks whether the
-        draft can run.
+        Evaluate the saved draft against {view.examples.length} Development
+        examples. Every example must pass before this draft can be published.
+        Compatibility only asks whether the draft can run.
       </p>
       <button
         type="button"
@@ -188,7 +187,8 @@ function Result({ result }: { result: ExampleResult }) {
             </tbody>
           </table>
           <p>
-            <span className="font-medium">What happened:</span> {trace.message}
+            <span className="font-medium">What happened:</span>{' '}
+            {evaluationOutcome(result)}
           </p>
           <details>
             <summary>Evidence retrieved ({trace.evidence.length})</summary>
@@ -217,8 +217,9 @@ function Result({ result }: { result: ExampleResult }) {
           <EngineeringNotes label="Engineering notes for this example">
             <p>
               Evaluation runs the same runtime used on employee cases, against
-              Development examples only. A structurally valid brief can still
-              fail if the evidence lacks the customer’s proposed use.
+              Development examples only. A structurally valid response can still
+              fail if the observed result does not match what the example
+              expects.
             </p>
             <p>
               Inspired by pre-release testing of a solution before it is

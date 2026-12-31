@@ -94,7 +94,8 @@ export default function ReleasePanel({
         <p className="max-w-prose text-sm text-muted">
           Employees see no change until this succeeds. Deployment installs the
           definition only. Records, permissions and connections stay where they
-          are.
+          are. Testing without a connection simulates a missing Production
+          connection and does not change the real one.
         </p>
         {view.versions.length === 0 && current && (
           <p>No versions published yet.</p>
@@ -125,7 +126,7 @@ export default function ReleasePanel({
                     deploy.mutate({ versionId: version.id, rehearsal: true })
                   }}
                 >
-                  Rehearse a missing connection
+                  Test deployment without a connection
                 </button>
                 <button
                   type="button"
@@ -162,8 +163,10 @@ export default function ReleasePanel({
         )}
         {deploy.data?.outcome === 'installed' && (
           <p role="status" className="font-medium text-confirmed">
-            Version {deploy.data.versionNumber} is installed. Production was
-            read back and matches it.
+            {view.versions.find(
+              (version) => version.number === deploy.data?.versionNumber,
+            )?.name ?? 'Version'}{' '}
+            v{deploy.data.versionNumber} is installed. Employees can now use it.
           </p>
         )}
       </div>
@@ -214,14 +217,13 @@ export default function ReleasePanel({
 
       <EngineeringNotes label="Engineering notes for release">
         <p>
-          Publishing fixes a Development version. Deployment installs that
-          version in Production. Employees see no change until deployment
-          succeeds. A failed deployment leaves the installed agents unchanged.
-        </p>
-        <p>
           Inspired by solution versioning and environment deployment, including
           a connection that must exist in the target environment. This is a
           local demonstration, not a Microsoft product.
+        </p>
+        <p>
+          After installation, Production is read back and the deployment record
+          shows whether the active definition matches the published version.
         </p>
         {view.versions.map((version) => (
           <p key={version.id}>

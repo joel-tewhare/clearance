@@ -29,7 +29,7 @@ const proposalState: Record<ProposalStatus, string> = {
 }
 
 const runState = (run: RunView) =>
-  run.proposal ? proposalState[run.proposal.status] : 'nothing proposed'
+  run.proposal ? proposalState[run.proposal.status] : 'no work proposed'
 
 export default function CaseFile() {
   const { id = '' } = useParams()
@@ -146,9 +146,7 @@ function OpenCase({
       <section className="record" aria-labelledby="saved-title">
         <h2 id="saved-title">Work saved on this case</h2>
         {file.savedWork.length === 0 && current && (
-          <p className="mt-2 text-muted">
-            Nothing has been saved. Confirming a proposal saves it here.
-          </p>
+          <p className="mt-2 text-muted">Nothing has been saved yet.</p>
         )}
         <ul className="divide-y divide-line">
           {file.savedWork.map((item) => (
@@ -205,7 +203,6 @@ function OpenCase({
       <CaseIndex currentId={file.id} />
       <div className="dossier">
         <div>
-          <p className="id text-muted">Case sheet</p>
           <h1>
             {file.title} by {file.artist}
           </h1>
@@ -313,11 +310,6 @@ function OpenCase({
         <div className="record">
           <EngineeringNotes label="Engineering notes for this case">
             <p>
-              The case file is the operational record. An investigation can
-              propose work. Only a confirmed save changes the case. Permission
-              is never granted here.
-            </p>
-            <p>
               Inspired by a model-driven case record with a separate approval
               step: the agent prepares work, and a person confirms it. This is a
               local demonstration, not a Microsoft product.
@@ -405,6 +397,9 @@ function Investigation({
       <RunResult
         key={run.id}
         run={run}
+        savedReference={
+          file.savedWork.find((item) => item.runId === run.id)?.reference
+        }
         current={current}
         onSettled={onSettled}
         onReturned={onReturned}

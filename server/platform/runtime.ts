@@ -268,7 +268,7 @@ export async function runAgent(db: Knex, input: RunInput): Promise<RunResult> {
     'handoff',
     known
       ? 'Both holders are on record. Neither has given permission.'
-      : 'Some of this is still unknown. The proposal below says what, so the next person does not have to rediscover it.',
+      : 'Some of this is still unknown. The open questions below should stay with the work.',
     results,
     {
       kind,

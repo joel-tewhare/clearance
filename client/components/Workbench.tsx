@@ -49,7 +49,6 @@ export default function Workbench() {
   if (error)
     return (
       <>
-        <p className="id text-muted">Development sheet</p>
         <h1>Agent workbench</h1>
         <OutOfDate />
       </>
@@ -57,8 +56,7 @@ export default function Workbench() {
 
   return (
     <div className="workspace">
-      <nav className="index" aria-label="Workbench register">
-        <p className="id">Specification</p>
+      <nav className="index" aria-label="Workbench">
         <a className="link" href="#need">
           Request
         </a>
@@ -73,7 +71,6 @@ export default function Workbench() {
         </a>
       </nav>
       <div className="dossier">
-        <p className="id text-muted">Development sheet</p>
         <h1>Agent workbench</h1>
         <section
           className="record space-y-2"
@@ -159,6 +156,12 @@ function Curated({ label, text }: { label: string; text: CuratedText }) {
       <pre className="code mt-2">{text.body}</pre>
     </details>
   )
+}
+
+function joinSources(sources: string[]) {
+  if (sources.length <= 1) return sources[0] ?? ''
+  if (sources.length === 2) return `${sources[0]} and ${sources[1]}`
+  return `${sources.slice(0, -1).join(', ')} and ${sources[sources.length - 1]}`
 }
 
 function compatibilitySummary(checks: { passed: boolean }[]) {
@@ -271,7 +274,7 @@ function Compose({
           onChange={setSource}
         />
         <p className="text-sm text-muted">
-          Every agent also consults {view.commonSources.join(', ')}.
+          Every agent also consults {joinSources(view.commonSources)}.
         </p>
         <Choice
           legend="Work it prepares"

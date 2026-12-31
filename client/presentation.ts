@@ -1,4 +1,4 @@
-import type { CheckResult } from '../models/clearance.ts'
+import type { CheckResult, ExampleResult } from '../models/clearance.ts'
 
 const identifiers: [string, string][] = [
   ['prepare-specialist-brief', 'a specialist brief'],
@@ -56,4 +56,19 @@ export function operationalChecks(checks: CheckResult[]) {
 
 export function comparisonText(value: string) {
   return comparisonLabels[value] ?? operationalText(value)
+}
+
+/** Developer-facing evaluation summary from this example's observed result. */
+export function evaluationOutcome(result: ExampleResult) {
+  if (result.passed)
+    return 'The observed result matched what this example expects.'
+  const unmet = result.comparisons.filter((item) => !item.passed)
+  if (unmet.length === 0)
+    return `This example did not pass. Observed outcome: ${comparisonText(result.trace.outcome)}.`
+  return unmet
+    .map(
+      (item) =>
+        `${item.label} was not met: expected ${comparisonText(item.expected)}, observed ${comparisonText(item.observed)}.`,
+    )
+    .join(' ')
 }
