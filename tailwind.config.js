@@ -8,6 +8,7 @@ export default {
         muted: '#5c4a36',
         page: '#f4efe3',
         surface: '#fbf7ee',
+        selected: '#e7eefc',
         index: '#1a4fd6',
         line: '#24180c',
         inset: '#ebe4d4',

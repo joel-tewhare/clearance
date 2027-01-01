@@ -24,7 +24,31 @@
   }
 
   summary {
-    @apply cursor-pointer;
+    @apply relative cursor-pointer list-none pr-7;
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker,
+  summary::marker {
+    display: none;
+    content: none;
+  }
+
+  summary::before {
+    content: '';
+    position: absolute;
+    right: 0.2rem;
+    top: 0.45em;
+    width: 0.45rem;
+    height: 0.45rem;
+    border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(45deg);
+  }
+
+  details[open] > summary::before {
+    top: 0.62em;
+    transform: rotate(-135deg);
   }
 
   :focus-visible {
@@ -105,28 +129,167 @@
     @apply inline-block h-3.5 w-3.5 shrink-0 border-l-2 border-t-2 border-ink;
   }
 
+  .brief {
+    @apply mx-auto max-w-xl px-2 py-12 text-center sm:py-16;
+  }
+
+  .brief h2 {
+    @apply mt-3 text-[1.75rem] font-semibold leading-tight sm:text-[2.125rem];
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+
   .choice {
-    @apply flex gap-3 border-t border-line py-3;
+    @apply relative mt-3 flex min-h-10 cursor-pointer items-center gap-4 border border-[#c9bfae] bg-surface px-4 py-4;
   }
 
   .choice:hover {
-    @apply bg-surface;
+    @apply border-ink;
   }
 
   .choice:has(:checked) {
-    @apply bg-surface font-medium;
+    @apply border-index bg-selected;
   }
 
-  .choice-production:has(:checked) {
-    box-shadow: inset 3px 0 0 #0f4f40;
+  .choice:has(:focus-visible) {
+    @apply outline outline-2 outline-offset-2 outline-ink;
   }
 
-  .choice-development:has(:checked) {
-    box-shadow: inset 3px 0 0 #1a4fd6;
+  .choice input {
+    @apply absolute h-px w-px overflow-hidden opacity-0;
+  }
+
+  .choice input:focus-visible {
+    outline: none;
+  }
+
+  .choice-copy {
+    @apply min-w-0 flex-1;
+  }
+
+  .choice-mark {
+    @apply relative flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#b7ad9c] text-transparent;
+  }
+
+  .choice-mark svg {
+    @apply hidden h-3.5 w-3.5;
+  }
+
+  .choice:has(:checked) .choice-mark {
+    @apply border-2 border-index bg-transparent text-index;
+  }
+
+  .choice:has(:checked) .choice-mark svg {
+    @apply block;
+  }
+
+  .guidance {
+    @apply border border-[#d8cfbe] bg-inset px-4 py-4;
+  }
+
+  .guidance details {
+    @apply border-t border-[#d8cfbe] py-3;
+  }
+
+  .guidance details:first-of-type {
+    @apply mt-3;
   }
 
   .notes {
-    @apply border border-line bg-inset px-3 py-2 text-sm text-muted;
+    @apply border border-[#d8cfbe] bg-inset px-3 py-2 text-sm text-muted;
+  }
+
+  .score {
+    @apply border-y border-[#d8cfbe] py-5;
+  }
+
+  .score-figure {
+    @apply text-[3rem] font-semibold leading-none;
+    letter-spacing: -0.05em;
+  }
+
+  .score-bar {
+    @apply mt-4 flex gap-1;
+  }
+
+  .score-bar span {
+    @apply h-2 flex-1 bg-confirmed;
+  }
+
+  .score-bar span[data-passed='false'] {
+    @apply bg-conflict;
+  }
+
+  .ready {
+    @apply inline-flex items-center gap-2 border border-confirmed/30 bg-[#e5f0e8] px-3 py-2 text-sm font-medium text-confirmed;
+  }
+
+  .ready-mark {
+    @apply inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-confirmed text-confirmed;
+  }
+
+  .ready-mark svg {
+    @apply h-3 w-3;
+  }
+
+  .ready-wait {
+    @apply inline-flex items-center gap-2 border border-unresolved/30 bg-[#f6eadc] px-3 py-2 text-sm font-medium text-unresolved;
+  }
+
+  .compat-ok {
+    @apply flex items-center gap-2 text-sm;
+  }
+
+  .compat-mark {
+    @apply inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-confirmed text-confirmed;
+  }
+
+  .compat-mark svg {
+    @apply h-3 w-3;
+  }
+
+  .steps {
+    @apply space-y-0;
+  }
+
+  .step {
+    @apply relative border-t border-[#d8cfbe] py-4 pl-10;
+  }
+
+  .step:first-child {
+    @apply border-t-0 pt-1;
+  }
+
+  .step-mark {
+    @apply absolute left-0 top-5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-muted bg-page text-transparent;
+  }
+
+  .step-mark svg {
+    @apply hidden h-3 w-3;
+  }
+
+  .step-done .step-mark {
+    @apply border-confirmed bg-page text-confirmed;
+  }
+
+  .step-done .step-mark svg {
+    @apply block;
+  }
+
+  .step-current .step-mark {
+    @apply border-index bg-index;
+  }
+
+  .step-blocked .step-mark {
+    @apply border-conflict bg-conflict;
+  }
+
+  .quiet-action {
+    @apply inline-flex min-h-10 items-center border-0 bg-transparent p-0 text-sm font-medium text-index underline-offset-2 hover:underline;
+  }
+
+  .quiet-action:disabled {
+    @apply cursor-not-allowed text-muted no-underline;
   }
 
   .workspace {

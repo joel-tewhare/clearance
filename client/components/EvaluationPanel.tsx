@@ -1,6 +1,10 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import type { ExampleResult, WorkbenchView } from '../../models/clearance.ts'
+import type {
+  CheckResult,
+  ExampleResult,
+  WorkbenchView,
+} from '../../models/clearance.ts'
 import * as api from '../apis/clearance.ts'
 import { stillUnknown, type Attempt } from './Workbench.tsx'
 import { comparisonText, evaluationOutcome } from '../presentation.ts'
@@ -52,6 +56,11 @@ export default function EvaluationPanel({
     queryFn: () => api.getEvaluation(shown?.id ?? ''),
     enabled: Boolean(shown),
   })
+  const compatibility = view.draft?.compatibility ?? []
+  const compatibilityBlocked = compatibility.some((check) => !check.passed)
+  const results = detail.data?.results ?? []
+  const failed = results.filter((result) => !result.passed)
+  const passed = results.filter((result) => result.passed)
 
   return (
     <section
@@ -59,26 +68,49 @@ export default function EvaluationPanel({
       id="evaluate"
       aria-labelledby="evaluate-title"
     >
-      <h2 id="evaluate-title">Evaluate</h2>
-      <p className="max-w-prose">
-        Evaluate the saved draft against {view.examples.length} Development
-        examples. Every example must pass before this draft can be published.
-        Compatibility only asks whether the draft can run.
-      </p>
+      <h2 id="evaluate-title">Evaluate your agent</h2>
       <button
         type="button"
         className="btn btn-primary"
-        disabled={!view.draft || evaluate.isPending}
+        disabled={!view.draft || compatibilityBlocked || evaluate.isPending}
         onClick={() => evaluate.mutate()}
       >
         {evaluate.isPending ? 'Evaluating…' : 'Evaluate saved draft'}
       </button>
+      <p className="max-w-prose">
+        Test the saved draft against {view.examples.length} Development
+        examples. Compatibility asks whether it can run. Evaluation asks whether
+        the work is useful. Every example must pass before you can publish.
+      </p>
       {evaluate.error && stillUnknown(evaluate, attempt, mine, happened) && (
         <ChangeProblem
           error={evaluate.error}
           refused="The evaluation did not run"
         />
       )}
+
+      {!view.draft && <p>Save a draft before evaluation.</p>}
+      {view.draft && !shown && !compatibilityBlocked && (
+        <p>This saved draft has not been evaluated.</p>
+      )}
+      {view.draft && compatibilityBlocked && (
+        <div className="space-y-2">
+          <p className="max-w-prose font-medium text-conflict">
+            Compatibility checks need attention before this draft can run.
+            Evaluation asks whether the work is useful.
+          </p>
+          <Checks checks={compatibility} />
+        </div>
+      )}
+      {view.draft &&
+        !shown &&
+        !compatibilityBlocked &&
+        compatibility.length > 0 && (
+          <CompatibilityStatus
+            count={compatibility.length}
+            checks={compatibility}
+          />
+        )}
 
       {!shown && (
         <details>
@@ -96,52 +128,178 @@ export default function EvaluationPanel({
 
       {shown && (
         <>
-          <div>
-            <label htmlFor="evaluation" className="font-medium">
-              Results shown
-            </label>
-            <select
-              id="evaluation"
-              className="field mt-1"
-              value={shown.id}
-              onChange={(event) => setChosenId(event.target.value)}
-            >
-              {view.evaluations.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.passed} of {item.total} passed: {item.name},{' '}
-                  {sourceLabel[item.supplementarySource].toLowerCase()},{' '}
-                  {handoffLabel[item.handoff].toLowerCase()},{' '}
-                  {formatTime(item.createdAt)}
-                  {item.current ? '' : ' (earlier definition)'}
-                </option>
-              ))}
-            </select>
+          <div className="score">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p className="score-figure">
+                  {shown.passed} / {shown.total}
+                </p>
+                <p className="mt-2 text-sm text-muted">Examples passed</p>
+              </div>
+              <p
+                className={
+                  shown.current &&
+                  shown.requirementsCurrent &&
+                  view.draft?.release.eligible
+                    ? 'ready'
+                    : 'ready-wait'
+                }
+              >
+                {shown.current &&
+                  shown.requirementsCurrent &&
+                  view.draft?.release.eligible && (
+                    <span className="ready-mark" aria-hidden="true">
+                      <svg viewBox="0 0 16 16">
+                        <path
+                          d="M3.5 8.4 6.6 11.4 12.5 4.6"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        />
+                      </svg>
+                    </span>
+                  )}
+                {shown.current &&
+                shown.requirementsCurrent &&
+                view.draft?.release.eligible
+                  ? 'Ready to publish'
+                  : view.draft?.release.publishedVersion &&
+                      shown.current &&
+                      shown.requirementsCurrent
+                    ? `Published as v${view.draft.release.publishedVersion}`
+                    : 'Not ready to publish'}
+              </p>
+            </div>
+            {results.length > 0 && (
+              <div
+                className="score-bar"
+                aria-hidden="true"
+                title={`${shown.passed} passed, ${shown.total - shown.passed} failed`}
+              >
+                {results.map((result) => (
+                  <span
+                    key={result.exampleId}
+                    data-passed={result.passed ? 'true' : 'false'}
+                  />
+                ))}
+              </div>
+            )}
+            <p role="status" className="mt-4 font-medium">
+              {shown.passed} of {shown.total} examples passed.{' '}
+              {shown.passed === shown.total &&
+              shown.current &&
+              shown.requirementsCurrent &&
+              view.draft?.release.eligible
+                ? 'This draft can be published. '
+                : shown.passed !== shown.total
+                  ? 'This draft cannot be published yet. '
+                  : ''}
+              {!shown.current
+                ? 'These results describe an earlier definition. They stay on record but cannot qualify the current draft.'
+                : shown.requirementsCurrent
+                  ? 'These results describe the saved draft.'
+                  : 'These results describe the saved draft, but not the examples as they are now. They stay on record but cannot qualify it until it is evaluated again.'}
+              {unsaved
+                ? ' The edits currently on the form are not saved, so they are not what these results describe.'
+                : ''}
+            </p>
           </div>
-          <p role="status" className="font-medium">
-            {shown.passed} of {shown.total} examples passed.{' '}
-            {!shown.current
-              ? 'These results describe an earlier definition. They stay on record but cannot qualify the current draft.'
-              : shown.requirementsCurrent
-                ? 'These results describe the saved draft.'
-                : 'These results describe the saved draft, but not the examples as they are now. They stay on record but cannot qualify it until it is evaluated again.'}
-            {unsaved
-              ? ' The edits currently on the form are not saved, so they are not what these results describe.'
-              : ''}
-          </p>
+          {view.draft && !compatibilityBlocked && compatibility.length > 0 && (
+            <CompatibilityStatus
+              count={compatibility.length}
+              checks={compatibility}
+            />
+          )}
           {detail.error && (
             <Problem
               title="Results could not be loaded"
               detail={detail.error.message}
             />
           )}
-          <ul className="divide-y divide-line border-y border-line">
-            {detail.data?.results.map((result) => (
-              <Result key={shown.id + result.exampleId} result={result} />
-            ))}
-          </ul>
+          {failed.length > 0 && (
+            <ul className="divide-y divide-[#d8cfbe] border-y border-[#d8cfbe]">
+              {failed.map((result) => (
+                <Result key={shown.id + result.exampleId} result={result} />
+              ))}
+            </ul>
+          )}
+          {passed.length > 0 && (
+            <details>
+              <summary>
+                {failed.length === 0
+                  ? 'View evaluation results'
+                  : `${passed.length} passed ${
+                      passed.length === 1 ? 'example' : 'examples'
+                    }`}
+              </summary>
+              <ul className="mt-2 divide-y divide-[#d8cfbe] border-y border-[#d8cfbe]">
+                {passed.map((result) => (
+                  <Result key={shown.id + result.exampleId} result={result} />
+                ))}
+              </ul>
+            </details>
+          )}
+          {view.evaluations.length > 1 && (
+            <details>
+              <summary>Earlier evaluation results</summary>
+              <div className="mt-2">
+                <label htmlFor="evaluation" className="font-medium">
+                  Results shown
+                </label>
+                <select
+                  id="evaluation"
+                  className="field mt-1"
+                  value={shown.id}
+                  onChange={(event) => setChosenId(event.target.value)}
+                >
+                  {view.evaluations.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.passed} of {item.total} passed: {item.name},{' '}
+                      {sourceLabel[item.supplementarySource].toLowerCase()},{' '}
+                      {handoffLabel[item.handoff].toLowerCase()},{' '}
+                      {formatTime(item.createdAt)}
+                      {item.current ? '' : ' (earlier definition)'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </details>
+          )}
         </>
       )}
     </section>
+  )
+}
+
+function CompatibilityStatus({
+  count,
+  checks,
+}: {
+  count: number
+  checks: CheckResult[]
+}) {
+  return (
+    <div className="space-y-2">
+      <p className="compat-ok">
+        <span className="compat-mark" aria-hidden="true">
+          <svg viewBox="0 0 16 16">
+            <path
+              d="M3.5 8.4 6.6 11.4 12.5 4.6"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            />
+          </svg>
+        </span>
+        All {count} compatibility checks passed
+      </p>
+      <details>
+        <summary>Compatibility and engineering details</summary>
+        <div className="mt-2">
+          <Checks checks={checks} />
+        </div>
+      </details>
+    </div>
   )
 }
 

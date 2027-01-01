@@ -252,24 +252,36 @@ function OpenCase({
             <legend className="font-semibold">Agent</legend>
             <div className="mt-1">
               {file.agents.map((item) => (
-                <label key={item.id} className="choice choice-production">
+                <label key={item.id} className="choice">
                   <input
                     type="radio"
                     name="agent"
-                    className="mt-1"
                     checked={item.id === agent?.id}
                     onChange={() => setAgentId(item.id)}
                   />
-                  <span>
+                  <span className="choice-copy">
                     <span className="font-medium">{item.name}</span>{' '}
                     <span className="text-sm text-muted">
                       {operationalVersion(item.versionLabel)}
                     </span>
-                    <span className="block text-sm">
+                    <span className="mt-1 block text-sm">
                       Consults{' '}
                       {sourceLabel[item.supplementarySource].toLowerCase()},
                       prepares a {handoffLabel[item.handoff].toLowerCase()}
                     </span>
+                  </span>
+                  <span className="sr-only">
+                    {item.id === agent?.id ? 'Selected' : 'Not selected'}
+                  </span>
+                  <span className="choice-mark" aria-hidden="true">
+                    <svg viewBox="0 0 16 16">
+                      <path
+                        d="M3.5 8.4 6.6 11.4 12.5 4.6"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                      />
+                    </svg>
                   </span>
                 </label>
               ))}

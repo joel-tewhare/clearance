@@ -3,12 +3,12 @@
 Status: accepted
 Related: [Alternative art direction](docs/investigations/alternative-art-direction.md), [Design fundamentals investigation](docs/investigations/design-fundamentals.md), [Visual character investigation](docs/investigations/visual-character.md), [Product brief](docs/briefs/clearance.md), [UX closeout](docs/closeouts/clearance-mvp-ux.md)
 
-Accepted direction: **Press sheet**. Clearance is a printed rights sheet. Employee cases and developer drafts share one cream canvas, coffee ink, cobalt strike and oversized sans titles. The mockups established the direction; they are not a pixel-level specification. It is a local demonstration inspired by Microsoft Power Platform, not a Fluent or Power Apps replica.
+Accepted direction: **Press sheet**. Clearance is a printed rights sheet. Employee cases and developer drafts share one cream canvas, coffee ink, cobalt strike and oversized sans titles. The mockups established the direction and the accepted component evolution; they are not a pixel-level specification. It is a local demonstration inspired by Microsoft Power Platform, not a Fluent or Power Apps replica.
 
 ## Principles
 
 - Keep the operational task first. Visual hierarchy follows the accepted case-first order.
-- Present records as ruled rows on the sheet, not as a wall of cards.
+- Present records as ruled rows on the sheet. Selection, evaluation and release may use refined component treatments without becoming a generic card dashboard.
 - Give identifiers their own voice. Case, record and source identifiers use the system monospace stack.
 - Use colour with a job. Cobalt marks the index and the primary action. Environment and semantic state carry meaning.
 - Share one press-sheet language across the employee case and the developer workbench.
@@ -18,6 +18,7 @@ Accepted direction: **Press sheet**. Clearance is a printed rights sheet. Employ
 - Prefer alignment, type, rules and spacing over extra headings, labels or explanatory copy.
 - Preserve the established index, scannable columns, reading measure and word-first status.
 - Do not add a dark theme, a reviewer application, a webfont, or a component dependency.
+- Pale selected backgrounds, cobalt selection indicators, visual result scores and progression marks are accepted Press sheet treatments.
 - Do not return to rounded white panels, coloured card edges, pill-first status chrome, or a generic dashboard stack.
 
 ## Reference rationale
@@ -32,20 +33,21 @@ Case register remains the previous accepted system. Night pressing and Specimen 
 
 ## Tokens
 
-| Token | Value | Role |
-| --- | --- | --- |
-| `page` | `#f4efe3` | Cream sheet |
-| `surface` | `#fbf7ee` | Fields, dialogs, selected rows |
-| `index` | `#1a4fd6` | Cobalt index rail |
-| `ink` | `#24180c` | Primary text, rules, secondary buttons |
-| `muted` | `#5c4a36` | Secondary text, help, metadata |
-| `line` | `#24180c` | Rules and dividers |
-| `inset` | `#ebe4d4` | Engineering-notes surface |
-| `production` | `#0f4f40` | Production stamp and employee selection |
-| `development` | `#1a4fd6` | Development stamp and developer selection |
-| `confirmed` | `#1b6b3a` | Confirmed findings, passed checks, successful install |
-| `unresolved` | `#9a4a00` | Permission not granted, unsaved edits, unresolved findings |
-| `conflict` | `#a12626` | Failures, refusals, blocked deployment |
+| Token         | Value     | Role                                                       |
+| ------------- | --------- | ---------------------------------------------------------- |
+| `page`        | `#f4efe3` | Cream sheet                                                |
+| `surface`     | `#fbf7ee` | Fields, dialogs, unselected rows                           |
+| `selected`    | `#e7eefc` | Pale selected choice background                            |
+| `index`       | `#1a4fd6` | Cobalt index rail                                          |
+| `ink`         | `#24180c` | Primary text, rules, secondary buttons                     |
+| `muted`       | `#5c4a36` | Secondary text, help, metadata                             |
+| `line`        | `#24180c` | Rules and dividers                                         |
+| `inset`       | `#ebe4d4` | Engineering-notes surface                                  |
+| `production`  | `#0f4f40` | Production stamp                                           |
+| `development` | `#1a4fd6` | Development stamp                                          |
+| `confirmed`   | `#1b6b3a` | Confirmed findings, passed checks, successful install      |
+| `unresolved`  | `#9a4a00` | Permission not granted, unsaved edits, unresolved findings |
+| `conflict`    | `#a12626` | Failures, refusals, blocked deployment                     |
 
 Text pairs must meet WCAG AA. Status is also named in words. Index text on cobalt is white.
 
@@ -66,6 +68,7 @@ Use the existing system sans stack for reading and controls. Use the system mono
 - Working area: 80rem (`max-w-register`), with 16px side padding.
 - Desktop workspace: a cobalt index beside the dossier or specification. The index is about 14rem wide.
 - Narrow workspace: the index stacks above the dossier.
+- The workbench request sits above the index and operational column, centred, with a controlled reading measure and deliberate space. The Agent workbench heading then introduces the tool.
 - Section rhythm: ruled blocks on the sheet. Major blocks meet on a coffee rule.
 - Record padding: 16px on narrow screens, 20px from `sm`.
 - Radius: 0 on records, controls, fields, dialogs and notes.
@@ -76,7 +79,7 @@ Use the existing system sans stack for reading and controls. Use the system mono
 
 **Header.** Operational pages keep a cream company line with a coffee rule and a small crop mark. Brand, current role, destination and a named environment stamp remain visible. Production and Development stamps use their environment colour. The entrance uses the company name as the page heading and has no navbar.
 
-**Index.** The employee case keeps an index of open enquiries. The workbench keeps an index of Request, Compose, Evaluate and Release. The rail is cobalt with white text. The current item is marked in weight and a rule. Index links keep a 40px target.
+**Index.** The employee case keeps an index of open enquiries. The workbench keeps an index of Configure, Evaluate and Release. How your agent works belongs inside Configure. The rail is cobalt with white text. The current item is marked in weight and a rule. Index links keep a 40px target.
 
 **Navigation and links.** In-page movement uses an ink link with a visible hover and focus state. Source identifiers are monospace and underlined where they help tracing.
 
@@ -84,11 +87,13 @@ Use the existing system sans stack for reading and controls. Use the system mono
 
 **Buttons.** Square. Secondary: surface fill, ink border. Primary: cobalt fill, white text. Minimum height 40px. Hover, focus, disabled and pending states remain distinct.
 
-**Fields and choices.** Square fields with an ink or muted border. Choices are ruled rows. The selected agent or configuration uses the current environment colour as a left rule and named selected state.
+**Fields and choices.** Square fields with an ink or muted border. Equivalent selection controls share one treatment: a square row with a fine border, comfortable internal spacing, and a circular selection indicator. Unselected rows use a muted filled mark. Selected rows use a pale cobalt background, a cobalt border and a cobalt outline mark with a cobalt check. Do not use a coloured side rule. Native radio semantics remain. The check mark is the non-colour selection signal.
 
-**Status.** Confirmed, Unresolved, Conflicting records, Passed, Failed, Met and Not met are words first. Colour supports the word. Simulation stays named and muted. Do not rely on pill chrome.
+**Status.** Confirmed, Unresolved, Conflicting records, Passed, Failed, Met and Not met are words first. Colour supports the word. Simulation stays named and muted. After evaluation, the numerical score is the dominant result, supported by a compact pass-and-fail bar and a worded publication-readiness indicator. Ready to publish includes a check with the words. Readiness follows server-established eligibility, not pass count alone. Do not rely on pill chrome.
 
-**Disclosures.** Evidence, response checks and compatibility summaries remain native disclosures. Optional engineering notes sit on the inset surface, closed by default, with a square rule and a label that names their subject.
+**Disclosures.** Evidence, response checks, compatibility summaries and engineering notes remain native disclosures. Summaries use a restrained chevron at the right edge. Titles and supporting descriptions stay aligned, with finer rules and a quieter inset. Optional engineering notes sit on the inset surface, closed by default, with a square rule and a label that names their subject.
+
+**Release progression.** Qualification, publication and deployment read as one sequence. Completed steps stay quiet and named, with an outline check. The current actionable operation is prominent, with a filled cobalt mark. Other versions, deployment history, the missing-connection exercise and engineering evidence remain accessible.
 
 **Tables.** Findings and evaluation comparisons are ruled tables on wide screens. On a narrow screen each comparison stacks Compared, Expected, Observed and Result so the result does not require horizontal scrolling.
 
@@ -105,10 +110,11 @@ Use the existing system sans stack for reading and controls. Use the system mono
 
 - Visible focus on every interactive control, including header links and index items. Focus on the cobalt rail uses a light outline.
 - Semantic colour is never the only signal.
-- Disclosures keep a keyboard-operable summary.
+- Disclosures keep a keyboard-operable summary. The chevron is decorative; the native summary remains the control.
+- Selection indicators are decorative. The native radio remains the control. Selection is also named in text for assistive technology, and the check mark is the visible non-colour signal.
 - Contrast of muted text, unresolved text, stamp text and index text stays at AA or better.
 - Engineering notes remain optional and do not hide operational honesty.
-- Index order stays before the dossier in the document, so keyboard and screen-reader users meet the register first.
+- On the workbench, the request is met before the index. Index order stays before the dossier, so keyboard and screen-reader users meet the register before the operational record.
 
 ## Out of scope
 

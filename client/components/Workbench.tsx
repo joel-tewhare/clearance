@@ -9,13 +9,18 @@ import type {
 import * as api from '../apis/clearance.ts'
 import EvaluationPanel from './EvaluationPanel.tsx'
 import ReleasePanel from './ReleasePanel.tsx'
-import {
-  ChangeProblem,
-  Checks,
-  EngineeringNotes,
-  OutOfDate,
-  Problem,
-} from './ui.tsx'
+import { ChangeProblem, EngineeringNotes, OutOfDate, Problem } from './ui.tsx'
+
+const sourcePurpose: Record<string, string> = {
+  'previous-cases': 'Find useful leads from earlier enquiries.',
+  'customer-notes': 'Understand how the customer intends to use the sample.',
+}
+
+const handoffPurpose: Record<string, string> = {
+  'research-task': 'An ownership question for a researcher to investigate.',
+  'specialist-brief':
+    'The proposed use, supporting evidence and outstanding questions.',
+}
 
 export default function Workbench() {
   const queryClient = useQueryClient()
@@ -55,55 +60,61 @@ export default function Workbench() {
     )
 
   return (
-    <div className="workspace">
-      <nav className="index" aria-label="Workbench">
-        <a className="link" href="#need">
-          Request
-        </a>
-        <a className="link" href="#compose">
-          Compose
-        </a>
-        <a className="link" href="#evaluate">
-          Evaluate
-        </a>
-        <a className="link" href="#release">
-          Release
-        </a>
-      </nav>
-      <div className="dossier">
-        <h1>Agent workbench</h1>
-        <section
-          className="record space-y-2"
-          id="need"
-          aria-labelledby="need-title"
-        >
-          <p className="text-sm text-muted">
-            Request from {data.need.requester}
-          </p>
-          <h2 id="need-title">{data.need.title}</h2>
-          <p className="max-w-prose">{data.need.detail}</p>
-        </section>
-        <Compose
-          view={data}
-          current={!error}
-          attempt={attempt}
-          onSaved={refresh}
-          onUnsaved={setUnsaved}
-        />
-        <EvaluationPanel
-          view={data}
-          attempt={attempt}
-          unsaved={unsaved}
-          onEvaluated={refresh}
-        />
-        <ReleasePanel
-          view={data}
-          current={!error}
-          attempt={attempt}
-          onChanged={refresh}
-        />
+    <>
+      <section className="brief" aria-labelledby="need-title">
+        <p className="text-sm text-muted">Request from {data.need.requester}</p>
+        <h2 id="need-title">{data.need.title}</h2>
+        <p className="mt-4">{data.need.detail}</p>
+      </section>
+      <div className="workspace">
+        <nav className="index" aria-label="Workbench">
+          <a className="link" href="#configure">
+            Configure
+          </a>
+          <a className="link" href="#evaluate">
+            Evaluate
+          </a>
+          <a className="link" href="#release">
+            Release
+          </a>
+        </nav>
+        <div className="dossier">
+          <h1>Agent workbench</h1>
+          <Configure
+            view={data}
+            current={!error}
+            attempt={attempt}
+            onSaved={refresh}
+            onUnsaved={setUnsaved}
+          />
+          <EvaluationPanel
+            view={data}
+            attempt={attempt}
+            unsaved={unsaved}
+            onEvaluated={refresh}
+          />
+          <ReleasePanel
+            view={data}
+            current={!error}
+            attempt={attempt}
+            onChanged={refresh}
+          />
+        </div>
       </div>
-    </div>
+    </>
+  )
+}
+
+function CheckMark() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path
+        d="M3.5 8.4 6.6 11.4 12.5 4.6"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      />
+    </svg>
   )
 }
 
@@ -111,34 +122,41 @@ function Choice<T extends string>({
   legend,
   name,
   options,
+  purpose,
   value,
   onChange,
 }: {
   legend: string
   name: string
   options: Option<T>[]
+  purpose: Record<string, string>
   value: T | null
   onChange: (value: T) => void
 }) {
   return (
     <fieldset>
       <legend className="font-semibold">{legend}</legend>
-      <div className="mt-1">
+      <div>
         {options.map((option) => (
-          <label key={option.id} className="choice choice-development">
+          <label key={option.id} className="choice">
             <input
               type="radio"
               name={name}
               required
-              className="mt-1"
               checked={value === option.id}
               onChange={() => onChange(option.id)}
             />
-            <span className="font-medium">
-              {option.title}
-              <span className="block text-sm font-normal">
-                {option.description}
+            <span className="choice-copy">
+              <span className="font-medium">{option.title}</span>
+              <span className="mt-1 block text-sm font-normal">
+                {purpose[option.id] ?? option.description}
               </span>
+            </span>
+            <span className="sr-only">
+              {value === option.id ? 'Selected' : 'Not selected'}
+            </span>
+            <span className="choice-mark" aria-hidden="true">
+              <CheckMark />
             </span>
           </label>
         ))}
@@ -147,28 +165,27 @@ function Choice<T extends string>({
   )
 }
 
-function Curated({ label, text }: { label: string; text: CuratedText }) {
+function Curated({
+  label,
+  purpose,
+  text,
+}: {
+  label: string
+  purpose: string
+  text: CuratedText
+}) {
   return (
     <details>
       <summary>
-        <span className="font-medium">{label}:</span> {text.title}
+        <span className="font-medium">{label}</span>
+        <span className="mt-1 block text-sm font-normal text-muted">
+          {purpose}
+        </span>
       </summary>
+      <p className="mt-2 text-sm text-muted">{text.title}</p>
       <pre className="code mt-2">{text.body}</pre>
     </details>
   )
-}
-
-function joinSources(sources: string[]) {
-  if (sources.length <= 1) return sources[0] ?? ''
-  if (sources.length === 2) return `${sources[0]} and ${sources[1]}`
-  return `${sources.slice(0, -1).join(', ')} and ${sources[sources.length - 1]}`
-}
-
-function compatibilitySummary(checks: { passed: boolean }[]) {
-  const failed = checks.filter((check) => !check.passed).length
-  if (failed === 0)
-    return `All ${checks.length} compatibility checks passed. Whether the draft is any use is what evaluation tests.`
-  return `${failed} compatibility ${failed === 1 ? 'check needs' : 'checks need'} attention before this draft can run.`
 }
 
 /** Shared by every change on the workbench, so a later one supersedes. */
@@ -191,7 +208,7 @@ export const stillUnknown = (
   mine === attempt.latest &&
   !(happened && !api.wasRefused(change.error))
 
-function Compose({
+function Configure({
   view,
   current,
   attempt,
@@ -247,12 +264,12 @@ function Compose({
   return (
     <section
       className="record space-y-5"
-      id="compose"
-      aria-labelledby="compose-title"
+      id="configure"
+      aria-labelledby="configure-title"
     >
-      <h2 id="compose-title">Compose</h2>
+      <h2 id="configure-title">Configure your agent</h2>
       <form className="space-y-5" onSubmit={submit}>
-        <div className="max-w-sm">
+        <div className="max-w-xl">
           <label htmlFor="agent-name" className="font-semibold">
             Agent name
           </label>
@@ -267,19 +284,21 @@ function Compose({
           />
         </div>
         <Choice
-          legend="Supplementary evidence"
+          legend="What additional information should the agent use?"
           name="source"
           options={view.supplementarySources}
+          purpose={sourcePurpose}
           value={source}
           onChange={setSource}
         />
         <p className="text-sm text-muted">
-          Every agent also consults {joinSources(view.commonSources)}.
+          The rights register and clearance procedure are always included.
         </p>
         <Choice
-          legend="Work it prepares"
+          legend="What should the agent prepare?"
           name="handoff"
           options={view.handoffs}
+          purpose={handoffPurpose}
           value={handoff}
           onChange={setHandoff}
         />
@@ -308,38 +327,31 @@ function Compose({
       {stillUnknown(save, attempt, mine, happened) && save.error && (
         <ChangeProblem error={save.error} refused="The draft was not saved" />
       )}
-      <div className="space-y-3 border-t border-line pt-4">
-        <h3>Instructions the agent will follow</h3>
-        <p className="max-w-prose text-sm text-muted">
-          Written and maintained by the company. They guide the AI. They do not
-          grant it any authority, and the platform checks its response
-          separately.
+      <div className="guidance">
+        <h3>How your agent works</h3>
+        <p className="mt-2 max-w-prose text-sm text-muted">
+          These company resources tell the agent how to approach the work. They
+          guide the AI. They do not grant authority. The platform checks the
+          response separately.
         </p>
-        <Curated label="Agent instructions" text={view.instructions} />
-        <Curated label="Task prompt" text={view.prompt} />
-        {workflow && <Curated label="Workflow" text={workflow} />}
+        <Curated
+          label="Agent instructions"
+          purpose="How the agent should approach rights research"
+          text={view.instructions}
+        />
+        <Curated
+          label="Task prompt"
+          purpose="What the agent is asked to investigate"
+          text={view.prompt}
+        />
+        {workflow && (
+          <Curated
+            label="Workflow"
+            purpose="How the agent prepares work for a person"
+            text={workflow}
+          />
+        )}
       </div>
-      {draft && (
-        <div className="space-y-2 border-t border-line pt-4">
-          <h3>Can the saved draft run?</h3>
-          {draft.compatibility.every((check) => check.passed) ? (
-            <details>
-              <summary>{compatibilitySummary(draft.compatibility)}</summary>
-              <div className="mt-2">
-                <Checks checks={draft.compatibility} />
-              </div>
-            </details>
-          ) : (
-            <>
-              <p className="max-w-prose text-sm text-muted">
-                {compatibilitySummary(draft.compatibility)} Compatibility only.
-                Whether it is any use is what evaluation tests.
-              </p>
-              <Checks checks={draft.compatibility} />
-            </>
-          )}
-        </div>
-      )}
       <EngineeringNotes label="Engineering notes for this draft">
         <p>
           A draft is a solution definition: selected company resources, curated

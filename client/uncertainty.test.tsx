@@ -278,7 +278,7 @@ describe('an uncertain change on the workbench', () => {
     expect(page()).not.toMatch(unsure)
 
     lose(/versions$/)
-    await click('Publish saved draft')
+    await click('Publish agent')
     await shows('already published as v1')
     await settled()
     expect(page()).not.toMatch(unsure)
@@ -327,12 +327,10 @@ describe('an uncertain change on the workbench', () => {
     await click('Evaluate saved draft')
     await shows('10 of 10 examples passed')
     faults = [{ method: 'GET', path: /workbench$/, fault: 'unsent' }]
-    await click('Publish saved draft')
+    await click('Publish agent')
     await shows('may be out of date')
     expect(page()).not.toContain('It can be published')
-    expect(
-      screen.queryByRole('button', { name: 'Publish saved draft' }),
-    ).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Publish agent' })).toBeNull()
     expect(await countOf(db, 'versions')).toBe(1)
   })
 
@@ -342,7 +340,7 @@ describe('an uncertain change on the workbench', () => {
     await shows('Draft saved')
     await click('Evaluate saved draft')
     await shows('10 of 10 examples passed')
-    await click('Publish saved draft')
+    await click('Publish agent')
     await shows('already published as v1')
     faults = [{ method: 'GET', path: /workbench$/, fault: 'unsent' }]
     await click('Deploy to Production')
