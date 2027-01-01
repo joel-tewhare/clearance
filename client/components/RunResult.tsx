@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import type {
-  Finding,
   ProposalStatus,
   RunOutcome,
   RunView,
@@ -14,11 +13,12 @@ import {
   Checks,
   EngineeringNotes,
   Evidence,
-  HandoffPreview,
   handoffLabel,
+  LeadsBlock,
+  PermissionPosition,
+  RightsFindings,
   Simulated,
   Sources,
-  StatusTag,
 } from './ui.tsx'
 
 const outcomeTitle: Record<RunOutcome, string> = {
@@ -28,24 +28,6 @@ const outcomeTitle: Record<RunOutcome, string> = {
   refused: 'Not something this agent can do',
   rejected: 'The AI response was rejected',
   blocked: 'The agent could not run',
-}
-
-function FindingRow({ finding, scope }: { finding: Finding; scope: string }) {
-  const recording = finding.right === 'recording'
-  return (
-    <tr>
-      <th scope="row" data-label="Subject">
-        {recording ? 'Recording' : 'Composition'}
-      </th>
-      <td data-label="Finding">{finding.holder ?? 'No confirmed holder'}</td>
-      <td data-label="Status">
-        <StatusTag status={finding.status} />
-      </td>
-      <td data-label="Source">
-        <Sources refs={finding.sources} scope={scope} />
-      </td>
-    </tr>
-  )
 }
 
 function handoffHeading(kind: SavedHandoff['kind'], status: ProposalStatus) {
@@ -60,6 +42,10 @@ export default function RunResult({
   run,
   savedReference,
   current,
+  showFindings = true,
+  showPermission = true,
+  findingsHeading = 'Rights findings',
+  findingsNote,
   onSettled,
   onReturned,
 }: {
@@ -67,6 +53,10 @@ export default function RunResult({
   savedReference?: string
   /** False while the case could not be read again. */
   current: boolean
+  showFindings?: boolean
+  showPermission?: boolean
+  findingsHeading?: string
+  findingsNote?: string
   onSettled: () => Promise<unknown>
   onReturned: (run: RunView, saved?: SavedHandoff) => void
 }) {
@@ -111,167 +101,195 @@ export default function RunResult({
     proposal !== null &&
     proposal.status !== 'pending'
   const pending = proposal?.status === 'pending'
+  const findings = proposal
+    ? [proposal.content.recording, proposal.content.composition]
+    : run.findings
+  const leads = proposal ? proposal.content.leads : run.leads
+  const lookup = proposal ? proposal.content.lookup : run.lookup
+  const showReviewFindings =
+    showFindings && findings.length > 0 && proposal?.status !== 'confirmed'
 
   return (
     <section className="space-y-5" aria-labelledby="run-title">
-      <div role="status">
-        <h2 id="run-title">
-          {proposal && (proposal.status !== 'pending' || !current)
-            ? proposal.status === 'confirmed'
-              ? 'Saved work from this investigation'
-              : 'Investigation result'
-            : outcomeTitle[run.outcome]}
+      {showFindings && (
+        <div role="status">
+          <h2 id="run-title">
+            {proposal && (proposal.status !== 'pending' || !current)
+              ? proposal.status === 'confirmed'
+                ? 'Saved work from this investigation'
+                : 'Investigation result'
+              : outcomeTitle[run.outcome]}
+          </h2>
+          {proposal?.status !== 'confirmed' &&
+            proposal?.status !== 'declined' && (
+              <p className="max-w-prose">{run.message}</p>
+            )}
+          <p className="mt-1 text-sm text-muted">
+            {run.agentName} {operationalVersion(run.agentVersion)}, asked “
+            {run.enquiry}”
+          </p>
+        </div>
+      )}
+      {!showFindings && (
+        <h2 id="run-title" className="sr-only">
+          Investigation behind the saved work
         </h2>
-        {proposal?.status !== 'confirmed' &&
-          proposal?.status !== 'declined' && (
-            <p className="max-w-prose">{run.message}</p>
-          )}
-        <p className="mt-1 text-sm text-muted">
-          {run.agentName} {operationalVersion(run.agentVersion)}, asked “
-          {run.enquiry}”
-        </p>
-      </div>
-
-      {!proposal && run.findings.length > 0 && (
-        <table className="ledger">
-          <thead>
-            <tr>
-              <th>Subject</th>
-              <th>Finding</th>
-              <th>Status</th>
-              <th>Source</th>
-            </tr>
-          </thead>
-          <tbody>
-            {run.findings.map((finding) => (
-              <FindingRow key={finding.right} finding={finding} scope={scope} />
-            ))}
-          </tbody>
-        </table>
       )}
 
-      <div className="grid items-start gap-8 lg:grid-cols-[3fr_2fr]">
-        <div>
-          {problem && !nowKnown && (
-            <ChangeProblem
-              error={problem}
-              refused={
-                confirm.error
-                  ? 'Nothing was saved'
-                  : 'The proposal was not declined'
-              }
-            />
-          )}
-          {proposal && (
-            <section className="record space-y-4" aria-labelledby="proposal">
-              <div>
-                <p className="text-sm text-muted">
-                  {handoffHeading(proposal.kind, proposal.status)}
-                </p>
-                <h3 id="proposal" className="text-lg">
-                  {proposal.content.title}
-                </h3>
-              </div>
-              {proposal.status !== 'confirmed' && (
-                <HandoffPreview
-                  content={proposal.content}
-                  kind={proposal.kind}
-                  scope={scope}
-                />
-              )}
-              {proposal.status === 'pending' && !current && (
-                <p role="status" className="font-medium text-unresolved">
-                  Whether this was saved is not known until the case can be read
-                  again. Saving it again is safe: it can be saved only once.
-                </p>
-              )}
-              {proposal.status === 'pending' && (
-                <>
-                  {current && (
-                    <p className="text-sm text-muted">
-                      Saving this records internal work on the case. It contacts
-                      no one and does not grant permission.
-                    </p>
-                  )}
-                  <div className="flex flex-wrap gap-3">
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      disabled={busy}
-                      onClick={() => {
-                        decline.reset()
-                        confirm.mutate(proposal.id)
-                      }}
-                    >
-                      Save {handoffLabel[proposal.kind].toLowerCase()}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={busy}
-                      onClick={() => {
-                        confirm.reset()
-                        decline.mutate(proposal.id)
-                      }}
-                    >
-                      Decline
-                    </button>
-                  </div>
-                </>
-              )}
-              {proposal.status === 'confirmed' && (
-                <p role="status" className="font-medium text-confirmed">
-                  {savedReference
-                    ? `Saved as ${savedReference}. The enquiry is still unresolved.`
-                    : 'Saved on this case. The enquiry is still unresolved.'}
-                </p>
-              )}
-              {proposal.status === 'declined' && (
-                <p role="status" className="font-medium">
-                  You declined this proposal. Nothing was saved.
-                </p>
-              )}
-              {proposal.status === 'stale' && (
-                <p role="status" className="font-medium text-unresolved">
-                  Something changed after this was prepared, so it cannot be
-                  saved. Investigate again to see where the case stands now.
-                </p>
-              )}
-            </section>
-          )}
-          {run.checks.length > 0 && (
-            <details className="record">
-              <summary className="font-semibold">
-                How the AI response was checked
-              </summary>
-              <div className="mt-3 space-y-3">
-                <Simulated>AI response</Simulated>
-                <Checks checks={run.checks} />
-              </div>
-            </details>
-          )}
-        </div>
+      {showReviewFindings && (
+        <>
+          <RightsFindings
+            findings={findings}
+            scope={scope}
+            heading={findingsHeading}
+            note={findingsNote}
+          />
+          {showPermission && <PermissionPosition />}
+          <LeadsBlock leads={leads} lookup={lookup} scope={scope} />
+        </>
+      )}
 
-        <div>
-          {!proposal && run.lookup && (
-            <section className="record space-y-2">
-              <h3>Rights-holder directory</h3>
-              <Simulated>external service</Simulated>
-              <p>{run.lookup.detail}</p>
-            </section>
-          )}
-          {run.evidence.length > 0 && (
-            <details className="record" id={scope}>
-              <summary className="font-semibold">
-                Evidence consulted ({run.evidence.length})
-              </summary>
-              <div className="mt-3">
-                <Evidence items={run.evidence} scope={scope} />
+      {showFindings && !showReviewFindings && (leads.length > 0 || lookup) && (
+        <LeadsBlock leads={leads} lookup={lookup} scope={scope} />
+      )}
+
+      {showFindings && run.evidence.length > 0 && (
+        <details className="record" id={scope}>
+          <summary className="font-semibold">
+            View supporting evidence ({run.evidence.length})
+          </summary>
+          <div className="mt-3">
+            <Evidence items={run.evidence} scope={scope} />
+          </div>
+        </details>
+      )}
+
+      {problem && !nowKnown && (
+        <ChangeProblem
+          error={problem}
+          refused={
+            confirm.error
+              ? 'Nothing was saved'
+              : 'The proposal was not declined'
+          }
+        />
+      )}
+      {proposal && showFindings && (
+        <section className="record space-y-4" aria-labelledby="proposal">
+          <div>
+            <p className="text-sm text-muted">
+              {handoffHeading(proposal.kind, proposal.status)}
+            </p>
+            <h3 id="proposal" className="text-lg">
+              {proposal.content.title}
+            </h3>
+          </div>
+          {proposal.status !== 'confirmed' && (
+            <>
+              {(proposal.content.proposedUse ||
+                proposal.kind === 'specialist-brief') && (
+                <dl className="ledger">
+                  <div className="border-b border-line py-2">
+                    <dt className="id text-muted">Customer’s proposed use</dt>
+                    <dd>
+                      {proposal.content.proposedUse ? (
+                        <>
+                          {proposal.content.proposedUse.text}{' '}
+                          <Sources
+                            refs={proposal.content.proposedUse.sources}
+                            scope={scope}
+                          />
+                        </>
+                      ) : (
+                        <span className="text-unresolved">
+                          Not found in the evidence this agent consulted
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              )}
+              <div>
+                <h3>Outstanding questions</h3>
+                <ul className="mt-2 list-disc pl-5">
+                  {proposal.content.openQuestions.map((question) => (
+                    <li key={question}>{question}</li>
+                  ))}
+                </ul>
               </div>
-            </details>
+            </>
           )}
-        </div>
-      </div>
+          {proposal.status === 'pending' && !current && (
+            <p role="status" className="font-medium text-unresolved">
+              Whether this was saved is not known until the case can be read
+              again. Saving it again is safe: it can be saved only once.
+            </p>
+          )}
+          {proposal.status === 'pending' && (
+            <>
+              {current && (
+                <p className="text-sm text-muted">
+                  Saving this records internal work on the case. It contacts no
+                  one and does not grant permission.
+                </p>
+              )}
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy}
+                  onClick={() => {
+                    decline.reset()
+                    confirm.mutate(proposal.id)
+                  }}
+                >
+                  Save {handoffLabel[proposal.kind].toLowerCase()}
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => {
+                    confirm.reset()
+                    decline.mutate(proposal.id)
+                  }}
+                >
+                  Decline
+                </button>
+              </div>
+            </>
+          )}
+          {proposal.status === 'confirmed' && (
+            <p role="status" className="font-medium text-confirmed">
+              {savedReference
+                ? `Saved as ${savedReference}. The enquiry is still unresolved.`
+                : 'Saved on this case. The enquiry is still unresolved.'}
+            </p>
+          )}
+          {proposal.status === 'declined' && (
+            <p role="status" className="font-medium">
+              You declined this proposal. Nothing was saved.
+            </p>
+          )}
+          {proposal.status === 'stale' && (
+            <p role="status" className="font-medium text-unresolved">
+              Something changed after this was prepared, so it cannot be saved.
+              Investigate again to see where the case stands now.
+            </p>
+          )}
+        </section>
+      )}
+      {run.checks.length > 0 && (
+        <details className="record">
+          <summary className="font-semibold">
+            How the AI response was checked
+          </summary>
+          <div className="mt-3 space-y-3">
+            <Simulated>AI response</Simulated>
+            <Checks checks={run.checks} />
+          </div>
+        </details>
+      )}
 
       <EngineeringNotes label="Engineering notes for this investigation">
         <p>This investigation used the installed agent definition.</p>

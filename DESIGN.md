@@ -8,7 +8,7 @@ Accepted direction: **Press sheet**. Clearance is a printed rights sheet. Employ
 ## Principles
 
 - Keep the operational task first. Visual hierarchy follows the accepted case-first order.
-- Present records as ruled rows on the sheet. Selection, evaluation and release may use refined component treatments without becoming a generic card dashboard.
+- Present records as ruled rows on the sheet. Selection, evaluation, release and employee rights findings may use refined component treatments without becoming a generic card dashboard.
 - Give identifiers their own voice. Case, record and source identifiers use the system monospace stack.
 - Use colour with a job. Cobalt marks the index and the primary action. Environment and semantic state carry meaning.
 - Share one press-sheet language across the employee case and the developer workbench.
@@ -18,7 +18,7 @@ Accepted direction: **Press sheet**. Clearance is a printed rights sheet. Employ
 - Prefer alignment, type, rules and spacing over extra headings, labels or explanatory copy.
 - Preserve the established index, scannable columns, reading measure and word-first status.
 - Do not add a dark theme, a reviewer application, a webfont, or a component dependency.
-- Pale selected backgrounds, cobalt selection indicators, visual result scores and progression marks are accepted Press sheet treatments.
+- Pale selected backgrounds, cobalt selection indicators, visual result scores, progression marks and pale semantic finding backgrounds are accepted Press sheet treatments.
 - Do not return to rounded white panels, coloured card edges, pill-first status chrome, or a generic dashboard stack.
 
 ## Reference rationale
@@ -61,7 +61,7 @@ Use the existing system sans stack for reading and controls. Use the system mono
 - Supporting text: 14px.
 - Metadata, stamps and identifiers: 12px monospace.
 - Headings use weight, size and space. Do not add display faces or extra heading levels.
-- Poster scale must not crowd a findings table or a failed evaluation.
+- Poster scale must not crowd rights findings or a failed evaluation.
 
 ## Spacing and layout
 
@@ -83,7 +83,7 @@ Use the existing system sans stack for reading and controls. Use the system mono
 
 **Navigation and links.** In-page movement uses an ink link with a visible hover and focus state. Source identifiers are monospace and underlined where they help tracing.
 
-**Records.** Ruled blocks on the cream sheet. No white card fill, no rounded border, no coloured top edge, no shadow.
+**Records.** Ruled blocks on the cream sheet. No white card fill, no rounded border, no coloured top edge, no shadow. Employee rights findings may use a pale semantic background with a fine border.
 
 **Buttons.** Square. Secondary: surface fill, ink border. Primary: cobalt fill, white text. Minimum height 40px. Hover, focus, disabled and pending states remain distinct.
 
@@ -91,17 +91,22 @@ Use the existing system sans stack for reading and controls. Use the system mono
 
 **Status.** Confirmed, Unresolved, Conflicting records, Passed, Failed, Met and Not met are words first. Colour supports the word. Simulation stays named and muted. After evaluation, the numerical score is the dominant result, supported by a compact pass-and-fail bar and a worded publication-readiness indicator. Ready to publish includes a check with the words. Readiness follows server-established eligibility, not pass count alone. Do not rely on pill chrome.
 
+**Case register.** Open sample enquiries read as a compact register. Each row groups the recording title, artist, case reference and customer, with saved-work status and a right-edge chevron. Saved work may use a check with the words. Do not invent new business statuses.
+
+**Rights findings.** After investigation, recording and composition are the principal focal point. Each finding is a square record with a fine border, a pale semantic background, a status icon and the worded status, the holder or the absence of a confirmed holder, and the source reference. Permission sits with those findings and remains ungranted. Leads, directory results, outstanding questions and supporting evidence stay distinguishable. A lead is not a confirmed holder. Saved findings stay labelled as saved. A later investigation outcome does not imply that earlier findings were verified again.
+
 **Disclosures.** Evidence, response checks, compatibility summaries and engineering notes remain native disclosures. Summaries use a restrained chevron at the right edge. Titles and supporting descriptions stay aligned, with finer rules and a quieter inset. Optional engineering notes sit on the inset surface, closed by default, with a square rule and a label that names their subject.
 
 **Release progression.** Qualification, publication and deployment read as one sequence. Completed steps stay quiet and named, with an outline check. The current actionable operation is prominent, with a filled cobalt mark. Other versions, deployment history, the missing-connection exercise and engineering evidence remain accessible.
 
-**Tables.** Findings and evaluation comparisons are ruled tables on wide screens. On a narrow screen each comparison stacks Compared, Expected, Observed and Result so the result does not require horizontal scrolling.
+**Tables.** Evaluation comparisons are ruled tables on wide screens. On a narrow screen each comparison stacks Compared, Expected, Observed and Result so the result does not require horizontal scrolling. Employee rights findings use the finding records above.
 
 **Problems.** Refusals and blocked actions keep a conflict rule and a titled alert.
 
 ## Responsive behaviour
 
-- Narrow layouts stack the register index, case columns, choices and release actions.
+- Narrow layouts stack the register index, case columns, finding records, choices and release actions.
+- On reopening a case, saved work and the latest known rights findings come before the enquiry form. The form is named for the current case state.
 - Operational pages keep environment, role and the main destination reachable. The entrance remains a heading, introduction and two equal choices.
 - Evaluation results remain fully readable at 390px without page-level horizontal overflow.
 - Touch targets stay at least 40px high.

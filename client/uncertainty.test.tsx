@@ -96,7 +96,7 @@ describe('a case that cannot be reread after a change', () => {
   async function investigated() {
     await actAs('tomas-reid')
     open('/cases/CASE-1042')
-    await click('Investigate')
+    await click('Investigate this enquiry')
     await screen.findByRole('button', { name: 'Save research task' })
   }
 
@@ -124,9 +124,9 @@ describe('a case that cannot be reread after a change', () => {
   it('shows an investigation the server returned', async () => {
     await actAs('tomas-reid')
     open('/cases/CASE-1042')
-    await screen.findByRole('button', { name: 'Investigate' })
+    await screen.findByRole('button', { name: 'Investigate this enquiry' })
     faults = [reread]
-    await click('Investigate')
+    await click('Investigate this enquiry')
     await shows('may be out of date')
     expect(page()).toContain('Northline Records')
     expect(page()).not.toContain('No agent has investigated')
@@ -154,13 +154,13 @@ describe('a case that cannot be reread after a change', () => {
     await userEvent.click(
       await screen.findByRole('link', { name: /Midnight Avenue/ }),
     )
-    await click('Investigate')
+    await click('Investigate this enquiry')
     await click('Save research task')
     await shows('Saved as TASK-1042-1')
     faults = [{ method: 'GET', path: /cases$/, fault: 'unsent' }]
     await userEvent.click(screen.getByRole('link', { name: 'All enquiries' }))
     await shows('could not be loaded')
-    expect(page()).not.toContain('No work saved yet')
+    expect(page()).not.toContain('No work saved')
   })
 })
 
@@ -357,13 +357,13 @@ describe('a confirmed proposal after a later failed read', () => {
   it('is not shown as awaiting review again', async () => {
     await actAs('tomas-reid')
     open('/cases/CASE-1042')
-    await click('Investigate')
+    await click('Investigate this enquiry')
     await screen.findByRole('button', { name: 'Save research task' })
     faults = [{ method: 'POST', path: /confirm$/, fault: 'lost' }]
     await click('Save research task')
     await shows('Saved as TASK-1042-1')
     faults = [{ method: 'GET', path: /cases\/CASE-1042$/, fault: 'unsent' }]
-    await click('Investigate')
+    await click('Run another investigation')
     await shows('may be out of date')
     expect(page()).toContain('TASK-1042-1')
     const earlier = screen.getByLabelText('Investigation shown')

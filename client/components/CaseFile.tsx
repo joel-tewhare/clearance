@@ -14,10 +14,14 @@ import {
   ChangeProblem,
   EngineeringNotes,
   formatTime,
+  Evidence,
   HandoffPreview,
+  LeadsBlock,
   handoffLabel,
   OutOfDate,
+  PermissionPosition,
   Problem,
+  RightsFindings,
   sourceLabel,
 } from './ui.tsx'
 
@@ -141,38 +145,86 @@ function OpenCase({
     file.runs.find((item) => item.id === runId) ?? pendingRun ?? file.runs[0]
   const pending = run?.proposal?.status === 'pending'
   const savedFirst = file.savedWork.length > 0
+  const investigated = file.runs.length > 0
+  const viewingSavedRun = Boolean(
+    run &&
+    file.savedWork.some((item) => item.runId === run.id) &&
+    run.proposal?.status === 'confirmed',
+  )
+  const findingsOnPage =
+    pending ||
+    savedFirst ||
+    Boolean(
+      run && !viewingSavedRun && (run.proposal || run.findings.length > 0),
+    )
   const savedAndHistory = (
-    <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
+    <>
       <section className="record" aria-labelledby="saved-title">
         <h2 id="saved-title">Work saved on this case</h2>
         {file.savedWork.length === 0 && current && (
           <p className="mt-2 text-muted">Nothing has been saved yet.</p>
         )}
         <ul className="divide-y divide-line">
-          {file.savedWork.map((item) => (
-            <li key={item.id} id={item.reference} className="py-4">
-              <h3>{item.content.title}</h3>
-              <p className="mb-3 text-sm text-muted">
-                {handoffLabel[item.kind]}{' '}
-                <span className="id">{item.reference}</span>, prepared by{' '}
-                {item.agentName} {operationalVersion(item.agentVersion)},
-                confirmed by {item.createdBy} on {formatTime(item.createdAt)}
-              </p>
-              <details>
-                <summary className="link text-sm">Read it</summary>
-                <div className="mt-3">
-                  <HandoffPreview content={item.content} kind={item.kind} />
-                  <button
-                    type="button"
-                    className="btn mt-3"
-                    onClick={() => setRunId(item.runId)}
-                  >
-                    Show the investigation behind this
-                  </button>
+          {file.savedWork.map((item, index) => {
+            const savedRun = file.runs.find((entry) => entry.id === item.runId)
+            const savedScope = `saved-evidence-${item.runId}`
+            return (
+              <li key={item.id} id={item.reference} className="space-y-4 py-4">
+                <div>
+                  <h3>{item.content.title}</h3>
+                  <p className="mt-1 text-sm text-muted">
+                    {handoffLabel[item.kind]}{' '}
+                    <span className="id">{item.reference}</span>, prepared by{' '}
+                    {item.agentName} {operationalVersion(item.agentVersion)},
+                    confirmed by {item.createdBy} on{' '}
+                    {formatTime(item.createdAt)}
+                  </p>
+                  <p className="mt-2 font-medium text-confirmed">
+                    Saved as {item.reference}. The enquiry is still unresolved.
+                  </p>
                 </div>
-              </details>
-            </li>
-          ))}
+                <RightsFindings
+                  findings={[item.content.recording, item.content.composition]}
+                  scope={savedRun ? savedScope : null}
+                  heading="Saved rights findings"
+                  note="These findings belong to the saved investigation. They have not been verified again."
+                />
+                {index === 0 && !pending && <PermissionPosition />}
+                <LeadsBlock
+                  leads={item.content.leads}
+                  lookup={item.content.lookup}
+                  scope={savedRun ? savedScope : null}
+                />
+                {savedRun && savedRun.evidence.length > 0 && (
+                  <details className="record" id={savedScope}>
+                    <summary className="font-semibold">
+                      View supporting evidence ({savedRun.evidence.length})
+                    </summary>
+                    <div className="mt-3">
+                      <Evidence items={savedRun.evidence} scope={savedScope} />
+                    </div>
+                  </details>
+                )}
+                <details>
+                  <summary className="link text-sm">Read it</summary>
+                  <div className="mt-3">
+                    <HandoffPreview
+                      content={item.content}
+                      kind={item.kind}
+                      scope={savedRun ? savedScope : null}
+                    />
+                    <button
+                      type="button"
+                      className="btn mt-3"
+                      onClick={() => setRunId(item.runId)}
+                    >
+                      Show the investigation behind this
+                    </button>
+                  </div>
+                </details>
+              </li>
+            )
+          })}
         </ul>
       </section>
       <section className="record" aria-labelledby="history-title">
@@ -189,7 +241,7 @@ function OpenCase({
           ))}
         </ol>
       </section>
-    </div>
+    </>
   )
 
   function submit(event: FormEvent) {
@@ -203,17 +255,12 @@ function OpenCase({
       <CaseIndex currentId={file.id} />
       <div className="dossier">
         <div>
-          <h1>
-            {file.title} by {file.artist}
-          </h1>
+          <h1>{file.title}</h1>
+          <p className="mt-2 text-muted">by {file.artist}</p>
           <p className="id mt-2 text-muted">
-            {file.id}, for {file.customer}, received{' '}
-            {formatTime(file.receivedAt)}
+            {file.id} · {file.customer} · received {formatTime(file.receivedAt)}
           </p>
-          <p className="mt-2 font-medium text-unresolved">
-            Permission to sample: not granted. Nothing on this page can grant
-            it.
-          </p>
+          {!findingsOnPage && <PermissionPosition />}
         </div>
 
         {pending && run && (
@@ -221,6 +268,9 @@ function OpenCase({
             file={file}
             run={run}
             current={current}
+            showFindings
+            showPermission
+            findingsHeading="Rights findings"
             onSelect={setRunId}
             onSettled={refresh}
             onReturned={onReturned}
@@ -228,6 +278,20 @@ function OpenCase({
         )}
 
         {savedFirst && savedAndHistory}
+
+        {!pending && !savedFirst && run && (
+          <Investigation
+            file={file}
+            run={run}
+            current={current}
+            showFindings
+            showPermission
+            findingsHeading="Rights findings"
+            onSelect={setRunId}
+            onSettled={refresh}
+            onReturned={onReturned}
+          />
+        )}
 
         <form className="record space-y-4" onSubmit={submit}>
           <div>
@@ -292,7 +356,11 @@ function OpenCase({
             className="btn btn-primary"
             disabled={investigate.isPending || !agent}
           >
-            {investigate.isPending ? 'Investigating…' : 'Investigate'}
+            {investigate.isPending
+              ? 'Investigating…'
+              : investigated
+                ? 'Run another investigation'
+                : 'Investigate this enquiry'}
           </button>
         </form>
 
@@ -303,19 +371,22 @@ function OpenCase({
           />
         )}
 
-        {!pending &&
-          (run ? (
-            <Investigation
-              file={file}
-              run={run}
-              current={current}
-              onSelect={setRunId}
-              onSettled={refresh}
-              onReturned={onReturned}
-            />
-          ) : (
-            current && <p>No agent has investigated this enquiry yet.</p>
-          ))}
+        {!pending && savedFirst && run && (
+          <Investigation
+            file={file}
+            run={run}
+            current={current}
+            showFindings={!viewingSavedRun}
+            showPermission={false}
+            findingsHeading="Rights findings from this investigation"
+            findingsNote="This is the outcome of the investigation shown. Saved findings above are historical."
+            onSelect={setRunId}
+            onSettled={refresh}
+            onReturned={onReturned}
+          />
+        )}
+
+        {!run && current && <p>No agent has investigated this enquiry yet.</p>}
 
         {!savedFirst && savedAndHistory}
 
@@ -372,6 +443,10 @@ function Investigation({
   file,
   run,
   current,
+  showFindings,
+  showPermission,
+  findingsHeading,
+  findingsNote,
   onSelect,
   onSettled,
   onReturned,
@@ -379,6 +454,10 @@ function Investigation({
   file: CaseView
   run: RunView
   current: boolean
+  showFindings: boolean
+  showPermission: boolean
+  findingsHeading: string
+  findingsNote?: string
   onSelect: (id: string) => void
   onSettled: () => Promise<unknown>
   onReturned: (run: RunView, saved?: SavedHandoff) => void
@@ -413,6 +492,10 @@ function Investigation({
           file.savedWork.find((item) => item.runId === run.id)?.reference
         }
         current={current}
+        showFindings={showFindings}
+        showPermission={showPermission}
+        findingsHeading={findingsHeading}
+        findingsNote={findingsNote}
         onSettled={onSettled}
         onReturned={onReturned}
       />

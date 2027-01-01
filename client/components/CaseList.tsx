@@ -19,21 +19,36 @@ export default function CaseList() {
       {cases && !error && (
         <ul className="mt-4 border-t border-line">
           {cases.map((item) => (
-            <li
-              key={item.id}
-              className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-b border-line py-4"
-            >
-              <Link className="link" to={`/cases/${item.id}`}>
-                {item.title} by {item.artist}
+            <li key={item.id}>
+              <Link className="case-row" to={`/cases/${item.id}`}>
+                <span className="min-w-0 flex-1">
+                  <span className="case-title block">{item.title}</span>
+                  <span className="mt-1 block text-muted">{item.artist}</span>
+                  <span className="id mt-1 block text-muted">
+                    {item.id} · {item.customer}
+                  </span>
+                </span>
+                <span
+                  className={`case-status ${item.savedWork > 0 ? 'text-confirmed' : 'text-muted'}`}
+                >
+                  {item.savedWork > 0 && (
+                    <span className="finding-mark border-confirmed" aria-hidden>
+                      <svg viewBox="0 0 16 16">
+                        <path
+                          d="M3.5 8.4 6.6 11.4 12.5 4.6"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                        />
+                      </svg>
+                    </span>
+                  )}
+                  {item.savedWork === 0
+                    ? 'No work saved'
+                    : `${item.savedWork} saved ${item.savedWork === 1 ? 'item' : 'items'}`}
+                </span>
+                <span className="case-chevron" aria-hidden="true" />
               </Link>
-              <span className="id text-muted">
-                {item.id}, for {item.customer}
-              </span>
-              <span className="text-sm sm:ml-auto">
-                {item.savedWork === 0
-                  ? 'No work saved yet'
-                  : `${item.savedWork} saved ${item.savedWork === 1 ? 'item' : 'items'}`}
-              </span>
             </li>
           ))}
         </ul>

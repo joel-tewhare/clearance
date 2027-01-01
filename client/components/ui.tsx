@@ -2,9 +2,12 @@ import { ReactNode, useEffect, useRef } from 'react'
 import type {
   CheckResult,
   EvidenceItem,
+  Finding,
   FindingStatus,
   Handoff,
   HandoffContent,
+  Lead,
+  LookupResult,
   SupplementarySource,
 } from '../../models/clearance.ts'
 import { wasRefused } from '../apis/clearance.ts'
@@ -44,6 +47,145 @@ export function StatusTag({ status }: { status: FindingStatus }) {
     <span className={`status ${statusStyle[status]}`}>
       {statusLabel[status]}
     </span>
+  )
+}
+
+const findingWash: Record<FindingStatus, string> = {
+  confirmed: 'finding-confirmed',
+  unresolved: 'finding-unresolved',
+  conflicting: 'finding-conflicting',
+}
+
+function FindingMark({ status }: { status: FindingStatus }) {
+  if (status === 'confirmed')
+    return (
+      <span
+        className="finding-mark border-confirmed text-confirmed"
+        aria-hidden
+      >
+        <svg viewBox="0 0 16 16">
+          <path
+            d="M3.5 8.4 6.6 11.4 12.5 4.6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+        </svg>
+      </span>
+    )
+  return (
+    <span
+      className={`finding-mark ${status === 'conflicting' ? 'border-conflict text-conflict' : 'border-unresolved text-unresolved'}`}
+      aria-hidden
+    >
+      {status === 'conflicting' ? '!' : '?'}
+    </span>
+  )
+}
+
+export function PermissionPosition() {
+  return (
+    <div className="permission">
+      <p className="flex items-start gap-2 font-medium text-unresolved">
+        <span
+          className="finding-mark mt-0.5 border-unresolved text-unresolved"
+          aria-hidden
+        >
+          ?
+        </span>
+        Permission to sample: not granted
+      </p>
+      <p className="mt-1 text-sm text-muted">
+        Nothing on this page can grant permission.
+      </p>
+    </div>
+  )
+}
+
+export function RightsFindings({
+  findings,
+  scope,
+  heading = 'Rights findings',
+  note,
+}: {
+  findings: Finding[]
+  scope?: string | null
+  heading?: string
+  note?: string
+}) {
+  if (findings.length === 0) return null
+  return (
+    <section>
+      <h3>{heading}</h3>
+      {note && <p className="mt-1 text-sm text-muted">{note}</p>}
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        {findings.map((finding) => (
+          <article
+            key={finding.right}
+            className={`finding ${findingWash[finding.status]}`}
+          >
+            <p className="text-sm text-muted">
+              {finding.right === 'recording'
+                ? 'Sound recording'
+                : 'Composition'}
+            </p>
+            <p
+              className={`mt-2 flex items-center gap-2 font-medium ${statusStyle[finding.status]}`}
+            >
+              <FindingMark status={finding.status} />
+              {statusLabel[finding.status]}
+            </p>
+            <p className="mt-3 font-semibold">
+              {finding.holder ?? 'No confirmed holder'}
+            </p>
+            <p className="mt-1">
+              <Sources refs={finding.sources} scope={scope} />
+            </p>
+          </article>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+export function LeadsBlock({
+  leads,
+  lookup,
+  scope,
+}: {
+  leads: Lead[]
+  lookup?: LookupResult | null
+  scope?: string | null
+}) {
+  if (leads.length === 0 && !lookup) return null
+  return (
+    <section className="record space-y-3">
+      <h3>Leads to investigate</h3>
+      {leads.length === 0 ? (
+        <p className="text-muted">None</p>
+      ) : (
+        <ul className="space-y-4">
+          {leads.map((lead) => (
+            <li
+              key={lead.party}
+              className="flex flex-wrap items-start justify-between gap-3"
+            >
+              <div>
+                <p className="font-semibold">{lead.party}</p>
+                <Sources refs={lead.sources} scope={scope} />
+              </div>
+              <span className="lead-only">Lead only</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {lookup && (
+        <div>
+          <Simulated>external service</Simulated>
+          <p className="mt-1">{lookup.detail}</p>
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -233,65 +375,21 @@ export function HandoffPreview({
           </div>
         </dl>
       )}
-      <table className="ledger mb-2">
-        <thead>
-          <tr>
-            <th>Subject</th>
-            <th>Finding</th>
-            <th>Status</th>
-            <th>Source</th>
-          </tr>
-        </thead>
-        <tbody>
-          {[content.recording, content.composition].map((finding) => (
-            <tr key={finding.right}>
-              <th scope="row" data-label="Subject">
-                {finding.right === 'recording' ? 'Recording' : 'Composition'}
-              </th>
-              <td data-label="Finding">
-                {finding.holder ?? 'No confirmed holder'}
-              </td>
-              <td data-label="Status">
-                <StatusTag status={finding.status} />
-              </td>
-              <td data-label="Source">
-                <Sources refs={finding.sources} scope={scope} />
-              </td>
-            </tr>
+      <div className="mb-4">
+        <RightsFindings
+          findings={[content.recording, content.composition]}
+          scope={scope}
+        />
+      </div>
+      <LeadsBlock leads={content.leads} lookup={content.lookup} scope={scope} />
+      <div className="record">
+        <h3>Outstanding questions</h3>
+        <ul className="mt-2 list-disc pl-5">
+          {content.openQuestions.map((question) => (
+            <li key={question}>{question}</li>
           ))}
-        </tbody>
-      </table>
-      <dl className="ledger">
-        <div className="border-b border-line py-2">
-          <dt className="id text-muted">Leads to check</dt>
-          <dd>
-            {content.leads.length === 0
-              ? 'None'
-              : content.leads.map((lead) => (
-                  <p key={lead.party}>
-                    {lead.party} <Sources refs={lead.sources} scope={scope} />
-                  </p>
-                ))}
-          </dd>
-        </div>
-        <div className="border-b border-line py-2">
-          <dt className="id text-muted">Directory lookup</dt>
-          <dd>
-            <Simulated>external service</Simulated>
-            <span className="mt-1 block">{content.lookup.detail}</span>
-          </dd>
-        </div>
-        <div className="py-2">
-          <dt className="id text-muted">Still unanswered</dt>
-          <dd>
-            <ul className="list-disc pl-5">
-              {content.openQuestions.map((question) => (
-                <li key={question}>{question}</li>
-              ))}
-            </ul>
-          </dd>
-        </div>
-      </dl>
+        </ul>
+      </div>
     </div>
   )
 }
