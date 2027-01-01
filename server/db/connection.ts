@@ -1,9 +1,13 @@
+import { mkdirSync } from 'node:fs'
+import { dirname } from 'node:path'
 import knex from 'knex'
 import config from './knexfile.js'
 
-type Environment = 'development' | 'production' | 'test'
-const env = (process.env.NODE_ENV as Environment) || 'development'
+type Mode = 'development' | 'production' | 'test'
+const mode = (process.env.NODE_ENV as Mode) || 'development'
+const settings = config[mode]
 
-const connection = knex(config[env])
+if (settings.connection.filename !== ':memory:')
+  mkdirSync(dirname(settings.connection.filename), { recursive: true })
 
-export default connection
+export default knex(settings)
